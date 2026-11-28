@@ -79,6 +79,7 @@
               <option value="5000" ${radius === 5000 ? 'selected' : ''}>5 ${ntxt('km')}</option>
               <option value="10000" ${radius === 10000 ? 'selected' : ''}>10 ${ntxt('km')}</option>
             </select>
+            <div style="flex-basis:100%;height:0;"></div>
             <button class="st-btn ${type === 'ev' ? '' : 'st-btn-g'}" data-t="ev">🔌 ${ntxt('ev')}</button>
             <button class="st-btn ${type === 'parking' ? '' : 'st-btn-g'}" data-t="parking">🅿️ ${ntxt('parking')}</button>
             <select class="st-input" id="nb-pacc" style="width:auto;padding:6px 10px;margin:0;display:${type === 'parking' ? 'inline-block' : 'none'};">
@@ -142,12 +143,13 @@
                 : p.category === 'Парковка' ? { c: '#34495e', e: '🅿️', label: ntxt('parking') }
                 : { c: '#27ae60', e: '🛒', label: ntxt('shops') };
               const feeTxt = /^no$/i.test(p.fee) ? ' • ' + ntxt('free') : /^(yes|conditional)$/i.test(p.fee) ? ' • ' + ntxt('paid') : '';
+              const hoursTxt = (p.category === 'Кафе' || p.category === 'Магазин') && p.hours ? ` • 🕒 ${p.hours}` : '';
               const icon = L.divIcon({ className: '', html: `<div class="nb-pin" style="background:${st.c}">${st.e}</div>`, iconSize: new Array(32, 32), iconAnchor: new Array(16, 16), popupAnchor: new Array(0, -16) });
-              const m = L.marker(new Array(p.lat, p.lon), { icon }).bindPopup(`<b>${esc(p.name)}</b><br>${esc(st.label)}${esc(feeTxt)} • ${api.fmtDist(p.distance)}<br>${esc(p.address)}`).addTo(layer);
+              const m = L.marker(new Array(p.lat, p.lon), { icon }).bindPopup(`<b>${esc(p.name)}</b><br>${esc(st.label)}${esc(feeTxt)}${esc(hoursTxt)} • ${api.fmtDist(p.distance)}<br>${esc(p.address)}`).addTo(layer);
 
               const card = document.createElement('div');
               card.className = 'st-card'; card.style.cssText = 'cursor:pointer;margin-bottom:8px;';
-              card.innerHTML = `<div class="st-row" style="padding:0;"><span class="st-row-ic">${st.e}</span><span class="st-row-txt"><span class="st-row-ttl">${esc(p.name)} <span class="st-muted">(${api.fmtDist(p.distance)})</span></span><span class="st-muted" style="font-size:12px;">${esc(st.label)}${esc(feeTxt)} • ${esc(p.address)}</span></span><button class="st-btn st-btn-g nb-go" style="padding:6px 10px;font-size:12px;">🧭 ${ntxt('route')}</button></div>`;
+              card.innerHTML = `<div class="st-row" style="padding:0;"><span class="st-row-ic">${st.e}</span><span class="st-row-txt"><span class="st-row-ttl">${esc(p.name)} <span class="st-muted">(${api.fmtDist(p.distance)})</span></span><span class="st-muted" style="font-size:12px;">${esc(st.label)}${esc(feeTxt)}${esc(hoursTxt)} • ${esc(p.address)}</span></span><button class="st-btn st-btn-g nb-go" style="padding:6px 10px;font-size:12px;">🧭 ${ntxt('route')}</button></div>`;
               card.onclick = () => { body.querySelectorAll('.st-card').forEach(x => x.classList.remove('nb-card-on')); card.classList.add('nb-card-on'); map.flyTo(new Array(p.lat, p.lon), 16, { duration: 0.7 }); m.openPopup(); };
               card.querySelector('.nb-go').onclick = e => { e.stopPropagation(); buildRoute(p); };
               list.appendChild(card);

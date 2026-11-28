@@ -72,8 +72,8 @@
           const cat = p.category, typ = p.type;
           if (!((cat === 'amenity' && (typ === 'cafe' || typ === 'fuel' || typ === 'charging_station' || typ === 'parking')) || (cat === 'shop' && /^(supermarket|convenience|mall)$/.test(typ)))) return;
           const a = p.address || {};
-          out.push({ id: (p.osm_type || 'n') + '-' + p.osm_id, lat: +p.lat, lon: +p.lon,
-            tags: { amenity: cat === 'amenity' ? typ : undefined, shop: cat === 'shop' ? typ : undefined, access: p.extratags?.access, fee: p.extratags?.fee, name: p.name, 'addr:street': a.road, 'addr:housenumber': a.house_number } });
+           out.push({ id: (p.osm_type || 'n') + '-' + p.osm_id, lat: +p.lat, lon: +p.lon,
+            tags: { amenity: cat === 'amenity' ? typ : undefined, shop: cat === 'shop' ? typ : undefined, access: p.extratags?.access, fee: p.extratags?.fee, opening_hours: p.extratags?.opening_hours, name: p.name, 'addr:street': a.road, 'addr:housenumber': a.house_number } });
         });
       } catch (_) {}
     }
@@ -122,6 +122,7 @@
         category,
         access: t.access || '',
         fee: t.fee || '',
+        hours: t.opening_hours || '',
         address: t['addr:street'] ? `${t['addr:street']} ${t['addr:housenumber'] || ''}`.trim() : label('addressMissing'),
         distance: distM(lat, lon, p.lat, p.lon)
       };
