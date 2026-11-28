@@ -50,7 +50,7 @@ const SKIP_CACHE = [
 //   st-offline-assets — копия экранов, картинок и библиотек; st-offline-maps — карта района поездки.
 const OFFLINE_PREFIX = 'st-offline-';
 // Внешние файлы, которые нужны без сети: карта (Leaflet), флаги
-const CDN_HOSTS = ['unpkg.com', 'flagcdn.com'];
+const CDN_HOSTS = ['unpkg.com', 'flagcdn.com', 'cdn.jsdelivr.net'];
 
 // ============================================================
 // INSTALL — кэшируем ядро приложения
