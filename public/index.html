@@ -44,6 +44,7 @@ window.applyTranslations=function(){};
 <script src="/js/module-ui-locales.js?v=1.0.25-163-team"></script>
 <script src="/js/module-ui-i18n.js?v=1.0.25-140-team"></script>
 <script src="/js/trip-currency.js?v=1.0.25-112-team"></script>
+<script src="/js/currency-picker.js?v=1.0.25-112-team"></script>
 <script src="/js/currency-names.js?v=1.0.25-124-team"></script>
 <script src="/js/fx-calculator.js?v=1.0.25-112-team"></script>
 <script src="/js/archive-i18n.js?v=1.0.25-112-team"></script>
@@ -1714,6 +1715,19 @@ function suggestTripCurrency(){
   const destination=document.getElementById('ct-dest')?.value.trim();
   const picker=document.getElementById('ct-currency');
   if(!destination||!picker||picker.dataset.currencyManual==='1')return;
+  const currency=countryCurrencyFor(destination);
+  if(currency){
+    picker.value=currency;
+    picker.dataset.autoCurrency=currency;
+  }else if(picker.value===picker.dataset.autoCurrency){
+    picker.value='';
+    delete picker.dataset.autoCurrency;
+  }
+}
+// Валюта страны по месту поездки («Лиссабон, Португалия» → EUR) или null
+function countryCurrencyFor(destination){
+  destination=String(destination||'').trim();
+  if(!destination)return null;
   const normalize=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/\s+/g,' ').trim();
   const aliases={россия:'RU',рф:'RU',сербия:'RS',германия:'DE',франция:'FR',италия:'IT',испания:'ES',португалия:'PT',швейцария:'CH',великобритания:'GB',англия:'GB',сша:'US',оаэ:'AE',турция:'TR',чехия:'CZ',польша:'PL',венгрия:'HU',хорватия:'HR',румыния:'RO',болгария:'BG',греция:'GR',черногория:'ME',босния:'BA','босния и герцеговина':'BA',албания:'AL',грузия:'GE',армения:'AM',азербайджан:'AZ',казахстан:'KZ',узбекистан:'UZ',украина:'UA',беларусь:'BY',таиланд:'TH',вьетнам:'VN',китай:'CN',япония:'JP','южная корея':'KR',индия:'IN',индонезия:'ID',малайзия:'MY',сингапур:'SG',австралия:'AU',канада:'CA',мексика:'MX',бразилия:'BR',аргентина:'AR',египет:'EG',марокко:'MA',израиль:'IL','саудовская аравия':'SA',катар:'QA',норвегия:'NO',швеция:'SE',дания:'DK',исландия:'IS',кипр:'CY',мальта:'MT',косово:'XK',нидерланды:'NL',бельгия:'BE',австрия:'AT',финляндия:'FI',ирландия:'IE'};
   const countryCurrencies=window.TRIP_COUNTRY_CURRENCIES||{};
@@ -1729,13 +1743,17 @@ function suggestTripCurrency(){
   const tokens=destination.split(/[,;،]/).map(normalize);
   const country=tokens.map(token=>names.get(token)||(/^[a-z]{2}$/i.test(token)?token.toUpperCase():null)).find(code=>countryCurrencies[code]);
   const currency=countryCurrencies[country];
-  if(currency&&CURRENCIES.some(item=>item.code===currency)){
-    picker.value=currency;
-    picker.dataset.autoCurrency=currency;
-  }else if(picker.value===picker.dataset.autoCurrency){
-    picker.value='';
-    delete picker.dataset.autoCurrency;
-  }
+  return currency&&CURRENCIES.some(item=>item.code===currency)?currency:null;
+}
+// Быстрый выбор в Настройках: валюта страны поездки и исходные валюты поездки (запоминаются при создании,
+// у старых и чужих поездок — при первом открытии настроек)
+function tripCurrencyPins(){
+  if(!S.trip?.id)return [];
+  const key='sw_trip_start_cur_'+S.trip.id;
+  let start=null;
+  try{start=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+  if(!start&&S.trip.currency){start={base:S.trip.currency,extra:S.trip.secondaryCurrency||null};try{localStorage.setItem(key,JSON.stringify(start))}catch{}}
+  return [{code:countryCurrencyFor(S.trip.dest),tag:'country'},{code:start?.base,tag:'start'},{code:start?.extra,tag:'start'}].filter(p=>p.code);
 }
 function chooseFirstRunLang(lang){
   setLang(lang);
@@ -1906,6 +1924,7 @@ async function createTrip(){
 
   resetTripScopedState();
   S.trip={id:tripId,name,dest,currency,secondaryCurrency};
+  try{localStorage.setItem('sw_trip_start_cur_'+tripId,JSON.stringify({base:currency,extra:secondaryCurrency||null}))}catch{}
   setCurrency(currency);
   S.members=[...allMembers];
   S.groups=[];S.expenses=[];
@@ -4790,6 +4809,7 @@ function renderSettings(){
     const placeholder=document.createElement('option');
     placeholder.value='';
     placeholder.textContent=t('currency_choose');
+    placeholder.hidden=true;
     cpEl.appendChild(placeholder);
     CURRENCIES.forEach(c=>{
       const o=document.createElement('option');
@@ -4815,6 +4835,10 @@ function renderSettings(){
     CURRENCIES.forEach(c=>{const option=document.createElement('option');option.value=c.code;option.textContent=currencyOptionLabel(c);option.disabled=c.code===S.trip?.currency;scp.appendChild(option)});
     scp.value=S.trip?.secondaryCurrency||'';scp.disabled=!isAdminUser||!S.trip?.currency;
   }
+  // поиск валюты и быстрый выбор (js/currency-picker.js)
+  const _curPins=tripCurrencyPins();
+  window.STCurrencyPicker?.enhance(cpEl,{pins:_curPins});
+  window.STCurrencyPicker?.enhance(scp,{pins:_curPins});
   const adminKeyDetails=document.getElementById('set-admin-key-details');
   if(adminKeyDetails)adminKeyDetails.style.display=isAdminUser?'':'none';
   window.SplitawayFx?.syncVisibility?.();
