@@ -45,6 +45,7 @@ window.applyTranslations=function(){};
 <script src="/js/module-ui-i18n.js?v=1.0.25-140-team"></script>
 <script src="/js/trip-currency.js?v=1.0.25-112-team"></script>
 <script src="/js/currency-picker.js?v=1.0.25-112-team"></script>
+<script src="/js/balance-explain.js?v=1.0.25-112-team"></script>
 <script src="/js/currency-names.js?v=1.0.25-124-team"></script>
 <script src="/js/fx-calculator.js?v=1.0.25-112-team"></script>
 <script src="/js/archive-i18n.js?v=1.0.25-112-team"></script>
@@ -3807,8 +3808,9 @@ function renderBalances(){
     const settled=S.settledDebts||[];
     const grouped=buildGroupedDebts(debts);
     if(!grouped.length){el.innerHTML=`<div class="emp"><div class="emp-ic">🎉</div><div class="emp-t">${t('bal_all_settled')}</div></div>`;return}
-    let html=grouped.map(gd=>renderGroupedDebtRow(gd)).join('');
-    el.innerHTML=html;
+    // пояснение «с учётом взаимозачёта» и окно «Как посчитано» (js/balance-explain.js)
+    let html=(window.STBalanceExplain?STBalanceExplain.note():'')+grouped.map(gd=>renderGroupedDebtRow(gd)).join('');
+    el.innerHTML=html;initializeIcons();
   } else if(S.balTab==='persons'){
     const shares=calcExpenseShares();
     const mx=Math.max(...S.members.map(m=>shares[m.name]||0),1);
