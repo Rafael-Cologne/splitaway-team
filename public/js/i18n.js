@@ -1,6 +1,8 @@
 // Useaway i18n — 10 languages
 const TRANSLATIONS = {
   "ru": {
+    "mo_item_title_ph": "Название позиции",
+    "mo_item_amount_ph": "Сумма",
     "app_tagline": "Умное деление расходов",
     "meta_description": "Умное деление расходов в совместных поездках",
     "ob_welcome_title": "Добро пожаловать",
@@ -581,6 +583,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Изменение участников пересчитает индивидуальные доли пропорционально"
   },
   "en": {
+    "mo_item_title_ph": "Item name",
+    "mo_item_amount_ph": "Amount",
     "app_tagline": "Smart expense splitting",
     "meta_description": "Smart expense splitting for group trips",
     "ob_welcome_title": "Welcome",
@@ -1161,6 +1165,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Changing participants will recalculate individual shares proportionally"
   },
   "de": {
+    "mo_item_title_ph": "Artikelname",
+    "mo_item_amount_ph": "Betrag",
     "app_tagline": "Smarte Kostenaufteilung",
     "meta_description": "Smarte Kostenaufteilung für gemeinsame Reisen",
     "ob_welcome_title": "Willkommen",
@@ -1741,6 +1747,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Wenn du die Beteiligten änderst, werden ihre Anteile proportional neu berechnet"
   },
   "es": {
+    "mo_item_title_ph": "Nombre del artículo",
+    "mo_item_amount_ph": "Importe",
     "app_tagline": "División inteligente de gastos",
     "meta_description": "División inteligente de gastos en viajes grupales",
     "ob_welcome_title": "¡Bienvenido!",
@@ -2321,6 +2329,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Si cambias los participantes, sus partes se recalcularán proporcionalmente"
   },
   "fr": {
+    "mo_item_title_ph": "Nom de l’article",
+    "mo_item_amount_ph": "Montant",
     "app_tagline": "Partage intelligent des dépenses",
     "meta_description": "Partage intelligent des dépenses en voyage en groupe",
     "ob_welcome_title": "Bienvenue",
@@ -2901,6 +2911,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Modifier les participants recalculera leurs parts proportionnellement"
   },
   "pt": {
+    "mo_item_title_ph": "Nome do item",
+    "mo_item_amount_ph": "Valor",
     "app_tagline": "Divisão inteligente de despesas",
     "meta_description": "Divisão inteligente de despesas em viagens em grupo",
     "ob_welcome_title": "Bem-vindo",
@@ -3481,6 +3493,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Alterar os participantes recalculará as respetivas partes proporcionalmente"
   },
   "it": {
+    "mo_item_title_ph": "Nome dell’articolo",
+    "mo_item_amount_ph": "Importo",
     "app_tagline": "Divisione intelligente delle spese",
     "meta_description": "Divisione intelligente delle spese nei viaggi di gruppo",
     "ob_welcome_title": "Benvenuto",
@@ -4061,6 +4075,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Modificare i partecipanti ricalcolerà proporzionalmente le quote individuali"
   },
   "pl": {
+    "mo_item_title_ph": "Nazwa pozycji",
+    "mo_item_amount_ph": "Kwota",
     "app_tagline": "Inteligentny podział kosztów",
     "meta_description": "Inteligentny podział wydatków podczas wspólnych podróży",
     "ob_welcome_title": "Witaj",
@@ -4641,6 +4657,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Zmiana uczestników spowoduje proporcjonalne przeliczenie ich udziałów"
   },
   "el": {
+    "mo_item_title_ph": "Όνομα είδους",
+    "mo_item_amount_ph": "Ποσό",
     "app_tagline": "Έξυπνη κατανομή εξόδων",
     "meta_description": "Έξυπνη κατανομή εξόδων για ομαδικά ταξίδια",
     "ob_welcome_title": "Καλώς ήρθατε",
@@ -5221,6 +5239,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Η αλλαγή συμμετεχόντων θα υπολογίσει ξανά αναλογικά τα μερίδιά τους"
   },
   "tr": {
+    "mo_item_title_ph": "Ürün adı",
+    "mo_item_amount_ph": "Tutar",
     "app_tagline": "Akıllı harcama paylaşımı",
     "meta_description": "Grup gezilerinde harcamaları kolayca paylaşın",
     "ob_welcome_title": "Hoş geldiniz",
