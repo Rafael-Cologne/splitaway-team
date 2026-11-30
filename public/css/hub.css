@@ -85,6 +85,8 @@
 .hub-row-ttl{font-size:.93rem;font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .hub-row-sub{font-size:.76rem;color:var(--t2)}
 .hub-chev{width:18px;height:18px;color:var(--t3);flex-shrink:0}
+.hub-trips-hint{margin:0 2px 10px;font-size:.8rem;line-height:1.4;color:var(--t2)}
+.hub-row-cur{border-color:var(--accent)}
 .hub-badge{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:var(--hub-soft);color:var(--accent);font-size:.66rem;font-weight:700;vertical-align:middle}
 
 /* Нижнее меню */
