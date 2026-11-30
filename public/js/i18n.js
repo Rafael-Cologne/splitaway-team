@@ -1,6 +1,7 @@
 // Useaway i18n — 10 languages
 const TRANSLATIONS = {
   "ru": {
+    "mo_choose_payer": "Выберите, кто оплатил заказ",
     "mo_item_title_ph": "Название позиции",
     "mo_item_amount_ph": "Сумма",
     "app_tagline": "Умное деление расходов",
@@ -583,6 +584,7 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Изменение участников пересчитает индивидуальные доли пропорционально"
   },
   "en": {
+    "mo_choose_payer": "Choose who paid for the order",
     "mo_item_title_ph": "Item name",
     "mo_item_amount_ph": "Amount",
     "app_tagline": "Smart expense splitting",
@@ -1165,6 +1167,7 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Changing participants will recalculate individual shares proportionally"
   },
   "de": {
+    "mo_choose_payer": "Wähle, wer die Bestellung bezahlt hat",
     "mo_item_title_ph": "Artikelname",
     "mo_item_amount_ph": "Betrag",
     "app_tagline": "Smarte Kostenaufteilung",
@@ -1747,6 +1750,7 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Wenn du die Beteiligten änderst, werden ihre Anteile proportional neu berechnet"
   },
   "es": {
+    "mo_choose_payer": "Elige quién pagó el pedido",
     "mo_item_title_ph": "Nombre del artículo",
     "mo_item_amount_ph": "Importe",
     "app_tagline": "División inteligente de gastos",
@@ -2329,6 +2333,7 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Si cambias los participantes, sus partes se recalcularán proporcionalmente"
   },
   "fr": {
+    "mo_choose_payer": "Choisissez qui a payé la commande",
     "mo_item_title_ph": "Nom de l’article",
     "mo_item_amount_ph": "Montant",
     "app_tagline": "Partage intelligent des dépenses",
@@ -2911,6 +2916,7 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Modifier les participants recalculera leurs parts proportionnellement"
   },
   "pt": {
+    "mo_choose_payer": "Escolha quem pagou o pedido",
     "mo_item_title_ph": "Nome do item",
     "mo_item_amount_ph": "Valor",
     "app_tagline": "Divisão inteligente de despesas",
@@ -3493,6 +3499,7 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Alterar os participantes recalculará as respetivas partes proporcionalmente"
   },
   "it": {
+    "mo_choose_payer": "Scegli chi ha pagato l’ordine",
     "mo_item_title_ph": "Nome dell’articolo",
     "mo_item_amount_ph": "Importo",
     "app_tagline": "Divisione intelligente delle spese",
@@ -4075,6 +4082,7 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Modificare i partecipanti ricalcolerà proporzionalmente le quote individuali"
   },
   "pl": {
+    "mo_choose_payer": "Wybierz, kto zapłacił za zamówienie",
     "mo_item_title_ph": "Nazwa pozycji",
     "mo_item_amount_ph": "Kwota",
     "app_tagline": "Inteligentny podział kosztów",
@@ -4657,6 +4665,7 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Zmiana uczestników spowoduje proporcjonalne przeliczenie ich udziałów"
   },
   "el": {
+    "mo_choose_payer": "Επιλέξτε ποιος πλήρωσε την παραγγελία",
     "mo_item_title_ph": "Όνομα είδους",
     "mo_item_amount_ph": "Ποσό",
     "app_tagline": "Έξυπνη κατανομή εξόδων",
@@ -5239,6 +5248,7 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Η αλλαγή συμμετεχόντων θα υπολογίσει ξανά αναλογικά τα μερίδιά τους"
   },
   "tr": {
+    "mo_choose_payer": "Siparişi kimin ödediğini seçin",
     "mo_item_title_ph": "Ürün adı",
     "mo_item_amount_ph": "Tutar",
     "app_tagline": "Akıllı harcama paylaşımı",

@@ -962,6 +962,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
     <div class="iw">
       <label class="il" data-i18n="label_who_paid_my_order">Кто оплатил?</label>
       <div id="mo-payer" style="display:flex;gap:7px;flex-wrap:wrap"></div>
+      <div id="mo-payer-hint" data-i18n="mo_choose_payer" style="display:none;font-size:0.77rem;color:var(--amber);margin-top:6px">Выберите, кто оплатил заказ</div>
     </div>
     <!-- b42: receipt scan (APK) -->
     <button type="button" class="btn btn-s btn-fw" id="mo-scan-btn" onclick="scanReceiptIntoOrder()" style="display:none;gap:6px"><i data-lucide="scan-line" style="width:15px;height:15px"></i> <span data-i18n="btn_scan_receipt">Сканировать чек</span></button>
@@ -4385,13 +4386,16 @@ function openMyOrder(){
   </div>`:'';
   document.getElementById('mo-payer').innerHTML=S.members.map(m=>{
     const canSelect=true;
-    return `<div class="wp ${m.name===S.me?'on':''}" data-mo-payer="${escHtml(m.name)}"
+    // Плательщик заказа не выбирается автоматически: пользователь выбирает его сам,
+    // чтобы случайно не сохранить заказ с чужим плательщиком.
+    return `<div class="wp" data-mo-payer="${escHtml(m.name)}"
       ${canSelect?'onclick="selMoPayer(this)"':''}
       style="${!canSelect?'opacity:0.38;cursor:default;pointer-events:none':''}">
       <div class="av av-sm" style="background:${ac(m.name)};${avPhoto(m.name)}">${escHtml(m.name[0]||'?')}</div>
       <span style="color:${ac(m.name)};font-weight:600">${escHtml(m.name)}</span>
     </div>`;
   }).join('')+treasury;
+  updateMoSaveState();
   openModal('m-my-order');initializeIcons();
 }
 
@@ -4408,6 +4412,16 @@ function selMoPerson(el){
 function selMoPayer(el){
   document.querySelectorAll('[data-mo-payer]').forEach(b=>b.classList.remove('on'));
   el.classList.add('on');
+  updateMoSaveState();
+}
+// «Сохранить расход» доступна, только когда выбран плательщик и есть хотя бы одна позиция
+function updateMoSaveState(){
+  const hasPayer=!!document.querySelector('[data-mo-payer].on');
+  const hasItems=_moItems.length>0;
+  const btn=document.getElementById('mo-save-btn');
+  if(btn&&!_saveMyOrderPending){btn.disabled=!(hasPayer&&hasItems);btn.style.opacity=btn.disabled?'0.5':''}
+  const hint=document.getElementById('mo-payer-hint');
+  if(hint)hint.style.display=hasItems&&!hasPayer?'block':'none';
 }
 
 async function parseMyOrder(){
@@ -4496,6 +4510,7 @@ function moPersonCents(items){
   return per;
 }
 function updateMoSummary(){
+  updateMoSaveState();
   const total=_moItems.reduce((s,it)=>s+_moCents(it.price),0);
   const totEl=document.getElementById('mo-total');if(totEl)totEl.textContent=fm(total/100);
   const chk=document.getElementById('mo-receipt-check');
@@ -4626,7 +4641,8 @@ function saveMyOrder(){
   const _left=_moItems.filter(it=>!(it.assignees||[]).length);
   if(_left.length&&!confirm(t('order_unassigned_confirm').replace('{n}',_left.length).replace('{sum}',fm(_left.reduce((s,it)=>s+_moCents(it.price),0)/100))))return;
   const payerEl=document.querySelector('[data-mo-payer].on');
-  const payer=payerEl?payerEl.dataset.moPayer:S.me;
+  if(!payerEl){toast(t('mo_choose_payer'));updateMoSaveState();return}
+  const payer=payerEl.dataset.moPayer;
   const name=document.getElementById('mo-exp-name').value.trim()||t('default_order_name');
   const total=_assigned.reduce((s,it)=>s+_moCents(it.price),0)/100;
   if(total<=0){toast(t('toast_order_amount_zero'));return}
@@ -4664,6 +4680,7 @@ function saveMyOrder(){
   } finally {
     _saveMyOrderPending=false;
     if(_moBtn){_moBtn.disabled=false;_moBtn.innerHTML=_moOrig;}
+    updateMoSaveState();
   }
 }
 
