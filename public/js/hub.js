@@ -100,6 +100,20 @@
     tr:['Güvenlik','Anahtar henüz oluşturulmadı','Anahtar bir geziye katıldıktan sonra görünür','Anahtar başka cihazda değiştirildi','Hesabınızdaki geziler: ']
   };
   const ks = index => (KEY_STATUS[lang()] || KEY_STATUS.en)[index];
+  // Переключение поездок: подсказка над списком и сообщение при переходе
+  const SWITCH_TEXT = {
+    ru:['Нажмите на поездку, чтобы перейти в неё. Все разделы приложения покажут данные выбранной поездки.','Открываем поездку «{n}»…'],
+    en:['Tap a trip to switch to it. Every section of the app will show the selected trip.','Opening “{n}”…'],
+    de:['Tippe auf eine Reise, um zu ihr zu wechseln. Alle Bereiche der App zeigen dann diese Reise.','„{n}“ wird geöffnet…'],
+    fr:['Touchez un voyage pour l’ouvrir. Toutes les sections de l’app afficheront ce voyage.','Ouverture de « {n} »…'],
+    it:['Tocca un viaggio per aprirlo. Tutte le sezioni dell’app mostreranno il viaggio scelto.','Apertura di «{n}»…'],
+    es:['Toca un viaje para abrirlo. Todas las secciones de la app mostrarán el viaje elegido.','Abriendo «{n}»…'],
+    pt:['Toque numa viagem para a abrir. Todas as secções da app mostrarão a viagem escolhida.','A abrir «{n}»…'],
+    pl:['Dotknij podróży, aby się na nią przełączyć. Wszystkie sekcje aplikacji pokażą wybraną podróż.','Otwieranie „{n}”…'],
+    el:['Πατήστε ένα ταξίδι για να μεταβείτε σε αυτό. Όλες οι ενότητες θα δείχνουν το επιλεγμένο ταξίδι.','Άνοιγμα «{n}»…'],
+    tr:['Geçmek için bir geziye dokunun. Uygulamanın tüm bölümleri seçilen geziyi gösterecek.','“{n}” açılıyor…']
+  };
+  const sw = index => (SWITCH_TEXT[lang()] || SWITCH_TEXT.en)[index];
   const svcTitle = s => s.title[lang()] || s.title.en || s.id;
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const say = msg => { if (typeof toast === 'function') toast(window.STModuleUI?.translate(msg) || msg); };
@@ -293,19 +307,25 @@
         if (!raw || raw[0] !== '{') continue;
         let d; try { d = JSON.parse(raw); } catch (_) { continue; }
         if (!d || !d.trip || !d.trip.id || key !== 'sw_' + d.trip.id) continue;
-        list.push({ id: d.trip.id, name: d.trip.name || d.trip.id, dest: d.trip.dest || '', count: (d.members || []).length });
+        list.push({ id: d.trip.id, name: d.trip.name || d.trip.id, dest: d.trip.dest || '', count: (d.members || []).length, dates: tripDates(d.trip.id) });
       }
     } catch (_) { /* localStorage недоступен — пустой список */ }
     const cur = hasTrip() ? S.trip.id : null;
-    return list.sort((a, b) => (b.id === cur) - (a.id === cur) || a.name.localeCompare(b.name));
+    // открытая — первой, дальше по дате начала (ближайшие и будущие выше), без дат — по названию
+    return list.sort((a, b) => (b.id === cur) - (a.id === cur) ||
+      (b.dates ? 1 : 0) - (a.dates ? 1 : 0) ||
+      (a.dates && b.dates ? String(b.dates.start).localeCompare(String(a.dates.start)) : 0) ||
+      a.name.localeCompare(b.name));
   }
 
   function openTrip(id) {
     if (hasTrip() && S.trip.id === id) { openExpenses('pg-dash'); return; }
     // Другую поездку открываем обычным запуском приложения:
     // он проверяет ключ участника и загружает свежие данные из Supabase.
+    const tr = localTrips().find(x => x.id === id);
+    if (tr) say(sw(1).replace('{n}', tr.name));
     try { localStorage.setItem('sw_last', id); } catch (_) {}
-    location.href = location.origin + location.pathname;
+    setTimeout(() => { location.href = location.origin + location.pathname; }, 150);
   }
 
   // ---------- Профиль: язык и тема (существующие setLang / setTheme) ----------
@@ -346,7 +366,8 @@
   const NAV_DEFAULT = ['expenses', 'bookings', 'calendar'];
   const NAV_ICONS = { expenses:'wallet', trips:'plane', bookings:'bed-double', calendar:'calendar-days', route:'map', guide:'map-pinned', translator:'languages', currency:'coins', weather:'cloud-sun', checklist:'list-checks', transport:'car', nearby:'map-pin', stats:'chart-no-axes-column', emergency:'briefcase-medical', offline:'download', diary:'book-open', assistant:'sparkles' };
   function navOptions() {
-    return [{ id:'expenses', label:svcTitle((window.ST_SERVICES||[]).find(s=>s.id==='expenses')||{title:{en:'Expenses'}}) }, { id:'trips', label:tx('trips') },
+    // «Поездки» — постоянная кнопка по центру панели, поэтому в выборе быстрых разделов её нет
+    return [{ id:'expenses', label:svcTitle((window.ST_SERVICES||[]).find(s=>s.id==='expenses')||{title:{en:'Expenses'}}) },
       ...(window.ST_SERVICES || []).filter(s => s.id !== 'expenses' && isActive(s)).map(s => ({ id:s.id, label:svcTitle(s) }))];
   }
   function navSlots() {
@@ -370,7 +391,7 @@
     render(); openNavSettings();
   }
   function navIcon(id) { return `<i data-lucide="${esc(id === 'home' ? 'house' : id === 'more' ? 'settings' : NAV_ICONS[id] || 'circle')}"></i>`; }
-  function navLabel(id) { return id === 'home' ? tx('home') : id === 'more' ? tx('settings') : navOptions().find(o => o.id === id)?.label || id; }
+  function navLabel(id) { return id === 'home' ? tx('home') : id === 'trips' ? tx('trips') : id === 'more' ? tx('settings') : navOptions().find(o => o.id === id)?.label || id; }
   function navPreview(id) { return `<span class="hub-nav-preview-item">${navIcon(id)}<span>${esc(navLabel(id))}</span></span>`; }
   function openNavSettings() {
     let ov = $('m-hub-profile');
@@ -379,7 +400,7 @@
     ov.firstChild.innerHTML = `<div class="mdl-handle"></div><div class="hub-sheet-hd"><div class="mdl-title">${esc(st(2))}</div>` +
       `<button class="btn btn-g btn-sm btn-ic" type="button" data-hub="close-profile" aria-label="${esc(tx('close'))}"><i data-lucide="x"></i></button></div>` +
       `<div class="hub-sheet-lbl">${esc(st(13))}</div>` +
-      `<div class="hub-nav-preview">${[slots[0], slots[1], 'home', slots[2], 'more'].map(navPreview).join('')}</div>` +
+      `<div class="hub-nav-preview">${[slots[0], slots[1], 'trips', slots[2], 'more'].map(navPreview).join('')}</div>` +
       `<div class="hub-sheet-lbl">${esc(st(14))}</div>` +
       slots.map((id, i) => `<div class="hub-nav-choice"><span class="hub-nav-choice-current">${navIcon(id)}<b>${esc(navLabel(id))}</b></span><button class="hub-nav-replace" type="button" data-hub="nav-pick" data-v="${i}" aria-label="${esc(st(15))} ${esc(navLabel(id))}">${esc(st(15))} <i data-lucide="chevron-right"></i></button></div>`).join('') +
       `<button class="btn btn-g btn-fw" type="button" data-hub="nav-reset">${esc(st(16))}</button>`;
@@ -532,25 +553,29 @@
     const trips = localTrips();
     const cur = hasTrip() ? S.trip.id : null;
     const rows = trips.length
-      ? trips.map(tr => rowHtml('trip', tr.id, 'briefcase',
+      ? (trips.length > 1 ? `<p class="hub-trips-hint">${esc(sw(0))}</p>` : '') +
+        trips.map(tr => rowHtml('trip', tr.id, tr.id === cur ? 'plane' : 'briefcase',
           esc(tr.name) + (tr.id === cur ? ` <span class="hub-badge">${esc(tx('current'))}</span>` : ''),
-          [tr.dest, tx('members')(tr.count)].filter(Boolean).join(' · '))).join('')
+          [tr.dates ? rangeText(tr.dates.start, tr.dates.end || tr.dates.start) : '', tr.dest, tx('members')(tr.count)].filter(Boolean).join(' · '),
+          tr.id === cur ? ' hub-row-cur' : '')).join('')
       : `<div class="hub-empty">${esc(tx('no_trips'))}</div>`;
     return '<div class="hub-title-row">' +
       `<button class="hub-icbtn" type="button" data-hub="nav" data-v="home" aria-label="${esc(tx('back'))}"><i data-lucide="chevron-left"></i></button>` +
       `<h2>${esc(tx('trips'))}</h2><span class="hub-icbtn-sp"></span></div>` +
+      // сначала свои поездки (переключение), ниже — создать / присоединиться / войти по ключу
+      `<div class="hub-sec-hd" style="margin-top:0">${esc(tx('my_trips'))}</div>` + rows +
+      '<div style="height:14px"></div>' +
       rowHtml('create', null, 'plus', esc(tx('new_trip')), tx('new_trip_sub'), ' hub-row-accent') +
       rowHtml('join', null, 'qr-code', esc(tx('join')), tx('join_sub')) +
-      (window.STKey ? rowHtml('key-login', null, 'key-round', esc(tx('key_login')), tx('key_login_sub')) : '') +
-      `<div class="hub-sec-hd">${esc(tx('on_device'))}</div>` + rows;
+      (window.STKey ? rowHtml('key-login', null, 'key-round', esc(tx('key_login')), tx('key_login_sub')) : '');
   }
 
-  // Главная по центру, Настройки справа; остальные три кнопки выбирает пользователь.
+  // «Поездки» по центру (переключение между поездками), Настройки справа; остальные три кнопки выбирает пользователь.
+  // Отдельная кнопка «Главная» не нужна: панель видна только на главной, из модулей возвращает стрелка «назад».
   function navHtml() {
-    const options = navOptions();
     const slots = navSlots();
-    const items = [slots[0], slots[1], 'home', slots[2], 'more'].map(id => [id, id === 'home' ? 'house' : id === 'more' ? 'settings' : NAV_ICONS[id] || 'circle', navLabel(id)]);
-    const active = view === 'trips' ? 'trips' : 'home';
+    const items = [slots[0], slots[1], 'trips', slots[2], 'more'].map(id => [id, id === 'more' ? 'settings' : NAV_ICONS[id] || 'circle', navLabel(id)]);
+    const active = view === 'trips' ? 'trips' : '';
     return '<nav class="hub-nav"><div class="hub-nav-in">' +
       items.map(([v, ic, label]) => `<button class="hub-ni${v === active ? ' on' : ''}" type="button" data-hub="nav" data-v="${v}"><i data-lucide="${ic}"></i><span>${esc(label)}</span></button>`).join('') +
       '</div></nav>';
@@ -605,7 +630,8 @@
       case 'nav-pick': openNavPicker(Number(v)); break;
       case 'nav-select': saveNavSlot(Number(el.dataset.slot), v); break;
       case 'nav':
-        if (v === 'home' || v === 'trips') { view = v; render(); window.scrollTo(0, 0); }
+        if (v === 'trips' && view === 'trips') { view = 'home'; render(); window.scrollTo(0, 0); }
+        else if (v === 'home' || v === 'trips') { view = v; render(); window.scrollTo(0, 0); }
         else if (v === 'calendar') openService('calendar');
         else if (v === 'expenses') openExpenses('pg-dash');
         else if (v === 'more') openMore();

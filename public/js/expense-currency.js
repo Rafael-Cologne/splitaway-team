@@ -3,16 +3,16 @@
   'use strict';
   const states={ae:null,ed:null};
   const labels={
-    ru:{base:'Основная',extra:'Дополнительная',rate:'Курс',date:'Дата курса',loading:'Загрузка курса…',unavailable:'Курс недоступен. Введите его вручную.',cached:'Сохранённый курс',stale:'устарел',manual:'Курс вручную',refresh:'Обновить курс для новой даты',old:'Дата расхода изменилась. Сохранённый курс останется прежним.',bad:'Укажите корректную сумму и курс.',source:'Источник',deviation:'Сильно отличается от рыночного курса ({market}). Проверьте направление.'},
-    en:{base:'Base',extra:'Local',rate:'Rate',date:'Rate date',loading:'Loading rate…',unavailable:'Rate unavailable. Enter it manually.',cached:'Saved rate',stale:'outdated',manual:'Manual rate',refresh:'Update rate for the new date',old:'Expense date changed. The saved rate will stay unchanged.',bad:'Enter a valid amount and rate.',source:'Source',deviation:'Differs a lot from the market rate ({market}). Check the direction.'},
-    de:{base:'Basis',extra:'Lokal',rate:'Kurs',date:'Kursdatum',loading:'Kurs wird geladen…',unavailable:'Kurs nicht verfügbar. Bitte manuell eingeben.',cached:'Gespeicherter Kurs',stale:'veraltet',manual:'Manueller Kurs',refresh:'Kurs für neues Datum aktualisieren',old:'Datum geändert. Der gespeicherte Kurs bleibt erhalten.',bad:'Gültigen Betrag und Kurs eingeben.',source:'Quelle',deviation:'Weicht stark vom Marktkurs ab ({market}). Bitte Richtung prüfen.'},
-    es:{base:'Principal',extra:'Local',rate:'Tipo de cambio',date:'Fecha del tipo de cambio',loading:'Cargando tipo de cambio…',unavailable:'Tipo de cambio no disponible. Introdúcelo manualmente.',cached:'Tipo de cambio guardado',stale:'desactualizado',manual:'Tipo de cambio manual',refresh:'Actualizar el tipo de cambio para la nueva fecha',old:'La fecha del gasto cambió. El tipo de cambio guardado no se modificará.',bad:'Introduce un importe y un tipo de cambio válidos.',source:'Fuente',deviation:'Difiere mucho del tipo de mercado ({market}). Comprueba la dirección.'},
-    fr:{base:'Principale',extra:'Locale',rate:'Taux',date:'Date du taux',loading:'Chargement du taux…',unavailable:'Taux indisponible. Saisissez-le.',cached:'Taux enregistré',stale:'ancien',manual:'Taux manuel',refresh:'Actualiser le taux pour la nouvelle date',old:'Date modifiée. Le taux enregistré reste inchangé.',bad:'Saisissez un montant et un taux valides.',source:'Source',deviation:'Très différent du taux du marché ({market}). Vérifiez le sens.'},
-    pt:{base:'Principal',extra:'Local',rate:'Taxa de câmbio',date:'Data da taxa de câmbio',loading:'A carregar a taxa de câmbio…',unavailable:'Taxa de câmbio indisponível. Introduza-a manualmente.',cached:'Taxa de câmbio guardada',stale:'desatualizada',manual:'Taxa de câmbio manual',refresh:'Atualizar a taxa de câmbio para a nova data',old:'A data da despesa mudou. A taxa de câmbio guardada não será alterada.',bad:'Introduza um montante e uma taxa de câmbio válidos.',source:'Fonte',deviation:'Muito diferente da taxa de mercado ({market}). Verifique o sentido.'},
-    it:{base:'Principale',extra:'Locale',rate:'Tasso',date:'Data del tasso',loading:'Caricamento tasso…',unavailable:'Tasso non disponibile. Inseriscilo manualmente.',cached:'Tasso salvato',stale:'obsoleto',manual:'Tasso manuale',refresh:'Aggiorna il tasso per la nuova data',old:'Data modificata. Il tasso salvato resta invariato.',bad:'Inserisci importo e tasso validi.',source:'Fonte',deviation:'Molto diverso dal tasso di mercato ({market}). Controlla la direzione.'},
-    pl:{base:'Główna',extra:'Dodatkowa',rate:'Kurs',date:'Data kursu',loading:'Pobieranie kursu…',unavailable:'Kurs niedostępny. Wprowadź go ręcznie.',cached:'Zapisany kurs',stale:'nieaktualny',manual:'Kurs ręczny',refresh:'Pobierz kurs dla nowej daty',old:'Data wydatku została zmieniona. Zapisany kurs pozostanie bez zmian.',bad:'Wprowadź prawidłową kwotę i kurs.',source:'Źródło',deviation:'Znacznie różni się od kursu rynkowego ({market}). Sprawdź kierunek.'},
-    el:{base:'Βασικό',extra:'Δευτερεύον',rate:'Ισοτιμία',date:'Ημερομηνία ισοτιμίας',loading:'Φόρτωση ισοτιμίας…',unavailable:'Η ισοτιμία δεν είναι διαθέσιμη. Εισαγάγετέ την χειροκίνητα.',cached:'Αποθηκευμένη ισοτιμία',stale:'παρωχημένη',manual:'Χειροκίνητη ισοτιμία',refresh:'Ανανέωση ισοτιμίας για τη νέα ημερομηνία',old:'Η ημερομηνία του εξόδου άλλαξε. Η αποθηκευμένη ισοτιμία θα παραμείνει ίδια.',bad:'Εισαγάγετε έγκυρο ποσό και ισοτιμία.',source:'Πηγή',deviation:'Διαφέρει πολύ από την ισοτιμία της αγοράς ({market}). Ελέγξτε την κατεύθυνση.'},
-    tr:{base:'Ana',extra:'Yerel',rate:'Kur',date:'Kur tarihi',loading:'Kur yükleniyor…',unavailable:'Kur alınamadı. Manuel olarak girin.',cached:'Kayıtlı kur',stale:'güncel değil',manual:'Manuel kur',refresh:'Yeni tarih için kuru güncelle',old:'Harcama tarihi değişti. Kayıtlı kur aynı kalacak.',bad:'Geçerli bir tutar ve kur girin.',source:'Kaynak',deviation:'Piyasa kurundan çok farklı ({market}). Yönü kontrol edin.'}
+    ru:{legacy:"Расход был введён в {cur}: {amount}. Этой валюты больше нет в поездке — сумма показана в основной валюте.",base:'Основная',extra:'Дополнительная',rate:'Курс',date:'Дата курса',loading:'Загрузка курса…',unavailable:'Курс недоступен. Введите его вручную.',cached:'Сохранённый курс',stale:'устарел',manual:'Курс вручную',refresh:'Обновить курс для новой даты',old:'Дата расхода изменилась. Сохранённый курс останется прежним.',bad:'Укажите корректную сумму и курс.',source:'Источник',deviation:'Сильно отличается от рыночного курса ({market}). Проверьте направление.'},
+    en:{legacy:"This expense was entered in {cur}: {amount}. The trip no longer uses this currency, so the amount is shown in the base currency.",base:'Base',extra:'Local',rate:'Rate',date:'Rate date',loading:'Loading rate…',unavailable:'Rate unavailable. Enter it manually.',cached:'Saved rate',stale:'outdated',manual:'Manual rate',refresh:'Update rate for the new date',old:'Expense date changed. The saved rate will stay unchanged.',bad:'Enter a valid amount and rate.',source:'Source',deviation:'Differs a lot from the market rate ({market}). Check the direction.'},
+    de:{legacy:"Diese Ausgabe wurde in {cur} erfasst: {amount}. Die Reise nutzt diese Währung nicht mehr, daher wird der Betrag in der Hauptwährung angezeigt.",base:'Basis',extra:'Lokal',rate:'Kurs',date:'Kursdatum',loading:'Kurs wird geladen…',unavailable:'Kurs nicht verfügbar. Bitte manuell eingeben.',cached:'Gespeicherter Kurs',stale:'veraltet',manual:'Manueller Kurs',refresh:'Kurs für neues Datum aktualisieren',old:'Datum geändert. Der gespeicherte Kurs bleibt erhalten.',bad:'Gültigen Betrag und Kurs eingeben.',source:'Quelle',deviation:'Weicht stark vom Marktkurs ab ({market}). Bitte Richtung prüfen.'},
+    es:{legacy:"Este gasto se introdujo en {cur}: {amount}. El viaje ya no usa esta moneda, por eso el importe se muestra en la moneda principal.",base:'Principal',extra:'Local',rate:'Tipo de cambio',date:'Fecha del tipo de cambio',loading:'Cargando tipo de cambio…',unavailable:'Tipo de cambio no disponible. Introdúcelo manualmente.',cached:'Tipo de cambio guardado',stale:'desactualizado',manual:'Tipo de cambio manual',refresh:'Actualizar el tipo de cambio para la nueva fecha',old:'La fecha del gasto cambió. El tipo de cambio guardado no se modificará.',bad:'Introduce un importe y un tipo de cambio válidos.',source:'Fuente',deviation:'Difiere mucho del tipo de mercado ({market}). Comprueba la dirección.'},
+    fr:{legacy:"Cette dépense a été saisie en {cur} : {amount}. Le voyage n’utilise plus cette devise, le montant est donc affiché dans la devise principale.",base:'Principale',extra:'Locale',rate:'Taux',date:'Date du taux',loading:'Chargement du taux…',unavailable:'Taux indisponible. Saisissez-le.',cached:'Taux enregistré',stale:'ancien',manual:'Taux manuel',refresh:'Actualiser le taux pour la nouvelle date',old:'Date modifiée. Le taux enregistré reste inchangé.',bad:'Saisissez un montant et un taux valides.',source:'Source',deviation:'Très différent du taux du marché ({market}). Vérifiez le sens.'},
+    pt:{legacy:"Esta despesa foi introduzida em {cur}: {amount}. A viagem já não usa esta moeda, por isso o valor é mostrado na moeda principal.",base:'Principal',extra:'Local',rate:'Taxa de câmbio',date:'Data da taxa de câmbio',loading:'A carregar a taxa de câmbio…',unavailable:'Taxa de câmbio indisponível. Introduza-a manualmente.',cached:'Taxa de câmbio guardada',stale:'desatualizada',manual:'Taxa de câmbio manual',refresh:'Atualizar a taxa de câmbio para a nova data',old:'A data da despesa mudou. A taxa de câmbio guardada não será alterada.',bad:'Introduza um montante e uma taxa de câmbio válidos.',source:'Fonte',deviation:'Muito diferente da taxa de mercado ({market}). Verifique o sentido.'},
+    it:{legacy:"Questa spesa è stata inserita in {cur}: {amount}. Il viaggio non usa più questa valuta, quindi l’importo è mostrato nella valuta principale.",base:'Principale',extra:'Locale',rate:'Tasso',date:'Data del tasso',loading:'Caricamento tasso…',unavailable:'Tasso non disponibile. Inseriscilo manualmente.',cached:'Tasso salvato',stale:'obsoleto',manual:'Tasso manuale',refresh:'Aggiorna il tasso per la nuova data',old:'Data modificata. Il tasso salvato resta invariato.',bad:'Inserisci importo e tasso validi.',source:'Fonte',deviation:'Molto diverso dal tasso di mercato ({market}). Controlla la direzione.'},
+    pl:{legacy:"Ten wydatek wpisano w {cur}: {amount}. Podróż nie używa już tej waluty, dlatego kwota jest pokazana w walucie głównej.",base:'Główna',extra:'Dodatkowa',rate:'Kurs',date:'Data kursu',loading:'Pobieranie kursu…',unavailable:'Kurs niedostępny. Wprowadź go ręcznie.',cached:'Zapisany kurs',stale:'nieaktualny',manual:'Kurs ręczny',refresh:'Pobierz kurs dla nowej daty',old:'Data wydatku została zmieniona. Zapisany kurs pozostanie bez zmian.',bad:'Wprowadź prawidłową kwotę i kurs.',source:'Źródło',deviation:'Znacznie różni się od kursu rynkowego ({market}). Sprawdź kierunek.'},
+    el:{legacy:"Το έξοδο καταχωρίστηκε σε {cur}: {amount}. Το ταξίδι δεν χρησιμοποιεί πλέον αυτό το νόμισμα, γι’ αυτό το ποσό εμφανίζεται στο βασικό νόμισμα.",base:'Βασικό',extra:'Δευτερεύον',rate:'Ισοτιμία',date:'Ημερομηνία ισοτιμίας',loading:'Φόρτωση ισοτιμίας…',unavailable:'Η ισοτιμία δεν είναι διαθέσιμη. Εισαγάγετέ την χειροκίνητα.',cached:'Αποθηκευμένη ισοτιμία',stale:'παρωχημένη',manual:'Χειροκίνητη ισοτιμία',refresh:'Ανανέωση ισοτιμίας για τη νέα ημερομηνία',old:'Η ημερομηνία του εξόδου άλλαξε. Η αποθηκευμένη ισοτιμία θα παραμείνει ίδια.',bad:'Εισαγάγετε έγκυρο ποσό και ισοτιμία.',source:'Πηγή',deviation:'Διαφέρει πολύ από την ισοτιμία της αγοράς ({market}). Ελέγξτε την κατεύθυνση.'},
+    tr:{legacy:"Bu harcama {cur} ile girildi: {amount}. Gezi artık bu para birimini kullanmıyor, bu yüzden tutar ana para biriminde gösteriliyor.",base:'Ana',extra:'Yerel',rate:'Kur',date:'Kur tarihi',loading:'Kur yükleniyor…',unavailable:'Kur alınamadı. Manuel olarak girin.',cached:'Kayıtlı kur',stale:'güncel değil',manual:'Manuel kur',refresh:'Yeni tarih için kuru güncelle',old:'Harcama tarihi değişti. Kayıtlı kur aynı kalacak.',bad:'Geçerli bir tutar ve kur girin.',source:'Kaynak',deviation:'Piyasa kurundan çok farklı ({market}). Yönü kontrol edin.'}
   };
   const words=()=>labels[typeof getLang==='function'?getLang():'ru']||labels.en;
   const base=()=>S.trip?.currency||'EUR';
@@ -115,19 +115,27 @@
     update.hidden=prefix!=='ed'||!s.original||document.getElementById('ed-date')?.value===s.original.date;
     const warning=root.querySelector('[data-exp-date-warning]');warning.hidden=update.hidden;warning.textContent=words().old;
   }
+  // В поездке всегда не больше двух валют: основная и дополнительная.
+  // Расход, введённый в валюте, которую потом убрали из поездки («старая» валюта), открывается в основной валюте:
+  // третья кнопка не появляется, а исходная сумма показана подсказкой.
+  const tripCodes=()=>[...new Set([base(),extra()].filter(Boolean))];
   function mount(prefix,expense){
     const root=document.getElementById(prefix+'-currency-controls');if(!root)return;
-    const code=expense?.originalCurrency&&validCode(expense.originalCurrency)?expense.originalCurrency:base();
-    const s={code,rate:expense?.fxRate&&code!==base()?{rate:expense.fxRate,asOf:expense.fxRateDate,source:expense.fxRateSource}:null,
-      manual:!!expense?.fxRateManual,cached:false,loading:false,error:null,request:0,
-      original:expense?{amount:expense.originalAmount??expense.amount,code:expense.originalCurrency||base(),date:expense.date,
-        baseAmount:expense.amount,rate:expense.fxRate,rateDate:expense.fxRateDate,rateSource:expense.fxRateSource,manual:!!expense.fxRateManual}:null};
+    const legacy=!!(expense?.originalCurrency&&!tripCodes().includes(expense.originalCurrency));
+    const code=!legacy&&expense?.originalCurrency&&validCode(expense.originalCurrency)?expense.originalCurrency:base();
+    if(legacy){const field=document.getElementById('ed-amount');if(field)field.value=String(expense.amount)}
+    const s={code,rate:!legacy&&expense?.fxRate&&code!==base()?{rate:expense.fxRate,asOf:expense.fxRateDate,source:expense.fxRateSource}:null,
+      manual:!legacy&&!!expense?.fxRateManual,cached:false,loading:false,error:null,request:0,
+      original:expense?(legacy
+        ?{legacy:true,amount:expense.amount,code:base(),date:expense.date,baseAmount:expense.amount}
+        :{amount:expense.originalAmount??expense.amount,code:expense.originalCurrency||base(),date:expense.date,
+          baseAmount:expense.amount,rate:expense.fxRate,rateDate:expense.fxRateDate,rateSource:expense.fxRateSource,manual:!!expense.fxRateManual}):null};
     states[prefix]=s;root.replaceChildren();
     const switcher=document.createElement('div');switcher.className='expense-currency-switch';
     const caption=document.createElement('div');caption.className='expense-currency-caption';
     caption.textContent=({ru:'Валюта суммы',en:'Amount currency',de:'Währung des Betrags',fr:'Devise du montant',it:'Valuta dell’importo',es:'Moneda del importe',pt:'Moeda do valor',pl:'Waluta kwoty',el:'Νόμισμα ποσού',tr:'Tutarın para birimi'})[typeof getLang==='function'?getLang():'ru']||'Amount currency';
     root.append(caption);
-    for(const currency of [...new Set([base(),extra(),expense?.originalCurrency].filter(Boolean))]){
+    for(const currency of tripCodes()){
       const button=document.createElement('button');button.type='button';button.dataset.expCode=currency;
       button.textContent=(typeof currencyFlag==='function'?currencyFlag(currency)+' ':'')+currency;
       button.onclick=()=>{s.code=currency;s.rate=null;s.error=null;s.manual=false;++s.request;
@@ -135,7 +143,13 @@
       switcher.append(button);
     }
     root.append(switcher);
-    if(!extra()&&(!expense?.originalCurrency||expense.originalCurrency===base())){
+    if(legacy){
+      const note=document.createElement('div');note.className='expense-currency-legacy';note.dataset.expLegacy='';
+      const was=Number.isFinite(Number(expense.originalAmount))&&expense.originalAmount!==null?money(Number(expense.originalAmount),expense.originalCurrency):expense.originalCurrency;
+      note.textContent=words().legacy.replace('{cur}',expense.originalCurrency).replace('{amount}',was);
+      root.append(note);
+    }
+    if(!extra()){
       switcher.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.expCode===code)));
       return;
     }
@@ -175,6 +189,7 @@
     const s=states[prefix],raw=String(document.getElementById(prefix==='ae'?'ae-amt':'ed-amount')?.value||'').trim().replace(',','.');
     const originalAmount=Number(raw);
     if(!s||!Number.isFinite(originalAmount)||originalAmount<=0)return null;
+    if(s.original?.legacy&&s.code===base()&&originalAmount===s.original.baseAmount)return {amount:s.original.baseAmount,metadata:{}};
     if(s.original&&s.original.amount===originalAmount&&s.original.code===s.code&&s.original.rate&&
        s.original.rate===s.rate?.rate){
       return {amount:s.original.baseAmount,metadata:expense?{}:null};
@@ -200,6 +215,7 @@
   window.SplitawayExpenseCurrency={open,resolve,words,backendReady,code,accessError};
   const style=document.createElement('style');style.textContent=`
     .expense-currency-switch{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+    .expense-currency-legacy{font-size:.73rem;color:var(--t2);line-height:1.4;margin:2px 0 6px}
     .expense-currency-caption{font-size:.76rem;color:var(--t2);margin-top:4px}
     .expense-currency-switch button{background:var(--s2);border:1px solid var(--b1);border-radius:var(--rxs);color:var(--text);padding:6px 10px;font:inherit;font-size:.76rem;min-height:34px}
     .expense-currency-switch button[aria-pressed="true"]{border-color:var(--accent);background:var(--aglow);color:var(--ac2)}
