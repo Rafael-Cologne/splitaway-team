@@ -105,11 +105,11 @@
     ru:['Нажмите на поездку, чтобы перейти в неё. Все разделы приложения покажут данные выбранной поездки.','Открываем поездку «{n}»…'],
     en:['Tap a trip to switch to it. Every section of the app will show the selected trip.','Opening “{n}”…'],
     de:['Tippe auf eine Reise, um zu ihr zu wechseln. Alle Bereiche der App zeigen dann diese Reise.','„{n}“ wird geöffnet…'],
-    fr:['Touchez un voyage pour y passer. Toutes les sections de l’app afficheront ce voyage.','Ouverture de « {n} »…'],
-    it:['Tocca un viaggio per passare a quello. Tutte le sezioni dell’app mostreranno il viaggio scelto.','Apertura di «{n}»…'],
-    es:['Toca un viaje para cambiar a él. Todas las secciones de la app mostrarán el viaje elegido.','Abriendo «{n}»…'],
-    pt:['Toque numa viagem para mudar para ela. Todas as secções da app mostrarão a viagem escolhida.','A abrir «{n}»…'],
-    pl:['Dotknij podróży, aby na nią przełączyć. Wszystkie sekcje aplikacji pokażą wybraną podróż.','Otwieranie „{n}”…'],
+    fr:['Touchez un voyage pour l’ouvrir. Toutes les sections de l’app afficheront ce voyage.','Ouverture de « {n} »…'],
+    it:['Tocca un viaggio per aprirlo. Tutte le sezioni dell’app mostreranno il viaggio scelto.','Apertura di «{n}»…'],
+    es:['Toca un viaje para abrirlo. Todas las secciones de la app mostrarán el viaje elegido.','Abriendo «{n}»…'],
+    pt:['Toque numa viagem para a abrir. Todas as secções da app mostrarão a viagem escolhida.','A abrir «{n}»…'],
+    pl:['Dotknij podróży, aby się na nią przełączyć. Wszystkie sekcje aplikacji pokażą wybraną podróż.','Otwieranie „{n}”…'],
     el:['Πατήστε ένα ταξίδι για να μεταβείτε σε αυτό. Όλες οι ενότητες θα δείχνουν το επιλεγμένο ταξίδι.','Άνοιγμα «{n}»…'],
     tr:['Geçmek için bir geziye dokunun. Uygulamanın tüm bölümleri seçilen geziyi gösterecek.','“{n}” açılıyor…']
   };

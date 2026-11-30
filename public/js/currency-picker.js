@@ -6,15 +6,15 @@
   'use strict';
   const TXT = {
     ru: { none: 'без дополнительной валюты', search: 'Поиск: код, валюта или страна', quick: 'Быстрый выбор', all: 'Все валюты', nothing: 'Ничего не найдено', country: 'страна поездки', start: 'исходная валюта поездки', close: 'Закрыть' },
-    en: { none: 'no second currency', search: 'Search: code, currency or country', quick: 'Quick pick', all: 'All currencies', nothing: 'Nothing found', country: 'trip country', start: 'original trip currency', close: 'Close' },
+    en: { none: 'no secondary currency', search: 'Search: code, currency or country', quick: 'Quick pick', all: 'All currencies', nothing: 'Nothing found', country: 'trip country', start: 'original trip currency', close: 'Close' },
     de: { none: 'keine Zweitwährung', search: 'Suche: Code, Währung oder Land', quick: 'Schnellauswahl', all: 'Alle Währungen', nothing: 'Nichts gefunden', country: 'Reiseland', start: 'ursprüngliche Reisewährung', close: 'Schließen' },
-    es: { none: 'sin moneda adicional', search: 'Buscar: código, moneda o país', quick: 'Selección rápida', all: 'Todas las monedas', nothing: 'No se encontró nada', country: 'país del viaje', start: 'moneda original del viaje', close: 'Cerrar' },
-    fr: { none: 'pas de deuxième devise', search: 'Rechercher : code, devise ou pays', quick: 'Choix rapide', all: 'Toutes les devises', nothing: 'Aucun résultat', country: 'pays du voyage', start: 'devise d’origine du voyage', close: 'Fermer' },
-    pt: { none: 'sem moeda adicional', search: 'Pesquisar: código, moeda ou país', quick: 'Escolha rápida', all: 'Todas as moedas', nothing: 'Nada encontrado', country: 'país da viagem', start: 'moeda original da viagem', close: 'Fechar' },
-    it: { none: 'nessuna seconda valuta', search: 'Cerca: codice, valuta o paese', quick: 'Scelta rapida', all: 'Tutte le valute', nothing: 'Nessun risultato', country: 'paese del viaggio', start: 'valuta originale del viaggio', close: 'Chiudi' },
-    pl: { none: 'bez dodatkowej waluty', search: 'Szukaj: kod, waluta lub kraj', quick: 'Szybki wybór', all: 'Wszystkie waluty', nothing: 'Nic nie znaleziono', country: 'kraj podróży', start: 'pierwotna waluta podróży', close: 'Zamknij' },
+    es: { none: 'sin moneda secundaria', search: 'Buscar: código, moneda o país', quick: 'Selección rápida', all: 'Todas las monedas', nothing: 'No se encontró nada', country: 'país del viaje', start: 'moneda original del viaje', close: 'Cerrar' },
+    fr: { none: 'pas de devise secondaire', search: 'Rechercher : code, devise ou pays', quick: 'Choix rapide', all: 'Toutes les devises', nothing: 'Aucun résultat', country: 'pays du voyage', start: 'devise d’origine du voyage', close: 'Fermer' },
+    pt: { none: 'sem moeda secundária', search: 'Pesquisar: código, moeda ou país', quick: 'Escolha rápida', all: 'Todas as moedas', nothing: 'Nada encontrado', country: 'país da viagem', start: 'moeda original da viagem', close: 'Fechar' },
+    it: { none: 'nessuna valuta secondaria', search: 'Cerca: codice, valuta o paese', quick: 'Scelta rapida', all: 'Tutte le valute', nothing: 'Nessun risultato', country: 'paese del viaggio', start: 'valuta originale del viaggio', close: 'Chiudi' },
+    pl: { none: 'bez drugiej waluty', search: 'Szukaj: kod, waluta lub kraj', quick: 'Szybki wybór', all: 'Wszystkie waluty', nothing: 'Nic nie znaleziono', country: 'kraj podróży', start: 'pierwotna waluta podróży', close: 'Zamknij' },
     el: { none: 'χωρίς δεύτερο νόμισμα', search: 'Αναζήτηση: κωδικός, νόμισμα ή χώρα', quick: 'Γρήγορη επιλογή', all: 'Όλα τα νομίσματα', nothing: 'Δεν βρέθηκε τίποτα', country: 'χώρα ταξιδιού', start: 'αρχικό νόμισμα ταξιδιού', close: 'Κλείσιμο' },
-    tr: { none: 'ek para birimi yok', search: 'Ara: kod, para birimi veya ülke', quick: 'Hızlı seçim', all: 'Tüm para birimleri', nothing: 'Sonuç bulunamadı', country: 'gezi ülkesi', start: 'gezinin ilk para birimi', close: 'Kapat' }
+    tr: { none: 'ikinci para birimi yok', search: 'Ara: kod, para birimi veya ülke', quick: 'Hızlı seçim', all: 'Tüm para birimleri', nothing: 'Sonuç bulunamadı', country: 'gezi ülkesi', start: 'gezinin ilk para birimi', close: 'Kapat' }
   };
   const tx = key => (TXT[typeof getLang === 'function' ? getLang() : 'ru'] || TXT.en)[key];
   const norm = v => String(v || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();

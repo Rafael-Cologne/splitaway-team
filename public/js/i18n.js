@@ -5249,7 +5249,7 @@ const TRANSLATIONS = {
   },
   "tr": {
     "mo_choose_payer": "Siparişi kimin ödediğini seçin",
-    "mo_item_title_ph": "Ürün adı",
+    "mo_item_title_ph": "Kalem adı",
     "mo_item_amount_ph": "Tutar",
     "app_tagline": "Akıllı harcama paylaşımı",
     "meta_description": "Grup gezilerinde harcamaları kolayca paylaşın",
