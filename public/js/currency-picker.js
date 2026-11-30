@@ -17,10 +17,59 @@
     tr: { none: 'ek para birimi yok', search: 'Ara: kod, para birimi veya ülke', quick: 'Hızlı seçim', all: 'Tüm para birimleri', nothing: 'Sonuç bulunamadı', country: 'gezi ülkesi', start: 'gezinin ilk para birimi', close: 'Kapat' }
   };
   const tx = key => (TXT[typeof getLang === 'function' ? getLang() : 'ru'] || TXT.en)[key];
-  const norm = v => String(v || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase();
+  const norm = v => String(v || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
   let current = null; // открытый <select>
+
+  // ---------- поиск по началу слов ----------
+  // Каждое введённое слово должно быть началом какого-нибудь слова в описании валюты:
+  // «дол амер» → USD, «фун брит» → GBP, «евр» → EUR. Описание = подпись + код + названия валюты
+  // и страны на 10 языках (Intl) + разговорные синонимы.
+  const LANGS = ['ru', 'en', 'de', 'fr', 'es', 'it', 'pt', 'pl', 'el', 'tr'];
+  const ALIASES = {
+    USD: 'америка американский американские сша штаты бакс баксы america american us usa dollar',
+    EUR: 'европа европейский евросоюз ес europe european eu euro',
+    GBP: 'британия британский англия английский великобритания стерлинг стерлингов britain british england uk pound sterling',
+    RUB: 'россия российский рф рубль рубли russia russian',
+    UAH: 'украина украинский гривна гривны ukraine',
+    CHF: 'швейцария швейцарский франк swiss switzerland',
+    CNY: 'китай китайский юань жэньминьби china chinese yuan rmb',
+    JPY: 'япония японский иена йена japan japanese yen',
+    TRY: 'турция турецкий лира turkey turkish',
+    AED: 'эмираты оаэ дубай арабские uae emirates dubai',
+    KZT: 'казахстан казахстанский тенге kazakhstan',
+    THB: 'таиланд тайланд тайский бат thailand thai baht',
+    CZK: 'чехия чешский крона czech',
+    PLN: 'польша польский злотый poland polish zloty',
+    HUF: 'венгрия венгерский форинт hungary hungarian forint',
+    ILS: 'израиль израильский шекель israel shekel',
+    GEL: 'грузия грузинский лари georgia',
+    AMD: 'армения армянский драм armenia',
+    EGP: 'египет египетский фунт egypt'
+  };
+  const POPULAR = ['USD', 'EUR', 'GBP', 'CHF', 'TRY', 'AED', 'CNY', 'JPY', 'THB', 'CAD', 'AUD', 'RUB', 'UAH', 'KZT', 'PLN', 'CZK', 'HUF'];
+  const hayCache = new Map();
+  function haystack(code, label) {
+    const key = code + '|' + label;
+    if (hayCache.has(key)) return hayCache.get(key);
+    const parts = [label, code, ALIASES[code] || ''];
+    if (code && typeof Intl !== 'undefined' && Intl.DisplayNames) {
+      for (const l of LANGS) {
+        try { parts.push(new Intl.DisplayNames([l], { type: 'currency' }).of(code)); } catch (_) {}
+        try { const r = code.slice(0, 2); if (/^[A-Z]{2}$/.test(r)) parts.push(new Intl.DisplayNames([l], { type: 'region' }).of(r)); } catch (_) {}
+      }
+    }
+    const words = norm(parts.join(' ')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    hayCache.set(key, words);
+    return words;
+  }
+  function matches(code, label, query) {
+    const q = norm(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (!q.length) return true;
+    const words = haystack(code, label);
+    return q.every(part => words.some(w => w.startsWith(part)));
+  }
 
   function styles() {
     if (document.getElementById('cur-pick-css')) return;
@@ -122,12 +171,12 @@
   function draw() {
     const select = current; if (!select) return;
     const list = document.getElementById('cur-pick-list');
-    const q = norm(document.getElementById('cur-pick-q').value).trim();
+    const q = document.getElementById('cur-pick-q').value;
     const options = [...select.options].filter(o => !o.hidden);
     const byCode = new Map(options.map(o => [o.value, o]));
     // пустое значение — «без дополнительной валюты»
     const text = o => o.value === '' ? '— ' + tx('none') : o.textContent;
-    const match = o => !q || norm(text(o) + ' ' + o.value).includes(q);
+    const match = o => matches(o.value, text(o), q);
     const item = (o, tag) => `<button type="button" class="cur-pick-it${o.value === select.value ? ' on' : ''}" data-cur-code="${esc(o.value)}"${o.disabled ? ' disabled' : ''}>` +
       `<span>${esc(text(o))}${tag ? `<small>${esc(tag)}</small>` : ''}</span>${o.value === select.value ? '<i data-lucide="check" style="width:16px;height:16px"></i>' : ''}</button>`;
     // быстрый выбор: страна поездки и исходные валюты — только существующие, без повторов
@@ -136,7 +185,13 @@
     let html = '';
     const quick = pins.filter(p => match(byCode.get(p.code)));
     if (quick.length) html += `<div class="cur-pick-sec">${esc(tx('quick'))}</div>` + quick.map(p => item(byCode.get(p.code), tx(p.tag))).join('');
-    const rest = options.filter(o => !seen.has(o.value) && match(o));
+    let rest = options.filter(o => !seen.has(o.value) && match(o));
+    // при поиске: точное совпадение кода, затем самые частые валюты путешественников, затем остальные по алфавиту
+    if (q.trim()) {
+      const code = q.trim().toUpperCase();
+      const rank = o => o.value === code ? -1 : (POPULAR.indexOf(o.value) + 1 || 100);
+      rest = rest.map((o, i) => [o, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+    }
     if (rest.length) html += (quick.length ? `<div class="cur-pick-sec">${esc(tx('all'))}</div>` : '') + rest.map(o => item(o)).join('');
     list.innerHTML = html || `<div class="cur-pick-empty">${esc(tx('nothing'))}</div>`;
     if (typeof initializeIcons === 'function') initializeIcons();
