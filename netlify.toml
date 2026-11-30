@@ -1,6 +1,8 @@
 [build]
   publish = "public"
   functions = "netlify/functions"
+  # версия кэша ставится автоматически при каждой публикации (scripts/stamp-cache-version.cjs)
+  command = "node scripts/stamp-cache-version.cjs"
 
 # Reference currency rate; trip and user data never leave Splitaway.
 [[redirects]]
