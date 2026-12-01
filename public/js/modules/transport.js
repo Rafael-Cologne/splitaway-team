@@ -101,6 +101,7 @@
     .tr-pick span{flex:1;min-width:0}
     .tr-pick small{display:block;font-size:.76rem;color:var(--t2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .tr-list{max-height:min(55vh,460px);overflow-y:auto;margin:0 -4px}
+    #tr-sheet .tr-list{height:min(55vh,460px);max-height:none}
   `);
 
   // ---------- нижняя панель (как в других модулях) ----------
@@ -144,7 +145,9 @@
     return new Promise((ok, no) => {
       if (!navigator.geolocation) return no(new Error('Геолокация недоступна на этом устройстве'));
       navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude }),
-        () => no(new Error('Не получилось определить место — разрешите доступ к геолокации')), { timeout: 12000, maximumAge: 60000 });
+        e => { const er = new Error(e && e.code === 1 ? 'Нет доступа к геолокации — разрешите его в настройках браузера и устройства (Windows, Android, iPhone).'
+            : e && e.code === 3 ? 'Телефон слишком долго определяет место.' : 'Не получилось определить место — на этом устройстве геолокация выключена или недоступна.');
+          er.gps = true; no(er); }, { timeout: 12000, maximumAge: 60000 });
     });
   }
   async function getJSON(url, ms) {
@@ -153,9 +156,103 @@
     finally { clearTimeout(t); }
   }
 
+  // Подпись места из ответа Nominatim: для домов — «улица дом» (или «дом улица» там, где так принято)
+  const NUM_FIRST = new Set(['us', 'ca', 'gb', 'ie', 'au', 'nz', 'fr', 'lu', 'in', 'za', 'sg', 'my', 'ph', 'il']);
+  function placeLabel(r) {
+    const a = r.address || {}, road = a.road || a.pedestrian || a.footway || a.square || a.path || '';
+    let name = r.name || '';
+    if (a.house_number && road && (!name || name === a.house_number || name === road))
+      name = NUM_FIRST.has(a.country_code) ? a.house_number + ' ' + road : road + ' ' + a.house_number;
+    else if (!name) name = road || r.display_name.split(',')[0];
+    const city = a.city || a.town || a.village || a.municipality || '';
+    const area = a.suburb || a.city_district || a.neighbourhood || '';
+    const street = a.house_number && road && !name.includes(road) ? (NUM_FIRST.has(a.country_code) ? a.house_number + ' ' + road : road + ' ' + a.house_number) : '';
+    let sub = [street, area, city].filter(Boolean).filter((x, i, l) => l.indexOf(x) === i && x !== name).join(', ');
+    if (!sub) sub = r.display_name.split(',').map(x => x.trim()).filter(x => x && x !== name && x !== a.house_number && x !== road).slice(0, 3).join(', ');
+    return { name, sub };
+  }
+
+  // Поиск адресов: публичный Nominatim иногда отвечает отказом (лимит 1 запрос/с) — одна повторная попытка
+  async function geoSearch(q, extra) {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=10&addressdetails=1&accept-language=ru${extra || ''}&q=${encodeURIComponent(q)}`;
+    try { return await getJSON(url, 10000); }
+    catch (_) { await new Promise(r => setTimeout(r, 1300)); return await getJSON(url, 12000); }
+  }
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const normTxt = x => String(x || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss')
+    .replace(/\bstr\.?(?=\s|$)/g, 'strasse').replace(/strasse\b/g, 'str').replace(/[.\-]/g, ' ').replace(/\s+/g, ' ').trim();
+  // Город точки (для поиска недописанных составных названий: «Vogelsber» → «Vogelsbergstraße»)
+  const cityCache = {};
+  async function cityOf(c) {
+    const k = c.lat.toFixed(2) + ',' + c.lon.toFixed(2);
+    if (k in cityCache) return cityCache[k];
+    try {
+      const j = await getJSON(`https://photon.komoot.io/reverse?lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&lang=default`, 6000);
+      const p = (j.features && j.features[0] && j.features[0].properties) || {};
+      return (cityCache[k] = p.city || p.town || p.village || p.county || '');
+    } catch (_) { return ''; }
+  }
+  // Photon (komoot, бесплатно, без ключа): ищет по началу слова и поднимает ближайшее к точке
+  async function photon(q, near) {
+    const j = await getJSON(`https://photon.komoot.io/api/?limit=8&lang=default&q=${encodeURIComponent(q)}${near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : ''}`, 8000);
+    return (j.features || []).map(f => { const p = f.properties || {}, g = f.geometry && f.geometry.coordinates || [];
+      const isStreet = p.osm_key === 'highway' || p.type === 'street';
+      return { lat: g[1], lon: g[0], class: p.osm_key, name: isStreet ? '' : (p.name || ''),
+        display_name: [p.name, p.street && p.street + (p.housenumber ? ' ' + p.housenumber : ''), p.district || p.locality, p.city, p.country].filter(Boolean).join(', '),
+        address: { road: p.street || (isStreet ? p.name : ''), house_number: p.housenumber || '', suburb: p.district || p.locality || '',
+          city: p.city || p.town || p.village || '', country_code: String(p.countrycode || '').toLowerCase() } };
+    }).filter(r => r.lat != null && (r.address.road || r.name));
+  }
+  function distKm(a, b) {
+    const R = 6371, rad = x => x * Math.PI / 180, dLa = rad(b.lat - a.lat), dLo = rad(b.lon - a.lon);
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLo / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  const kmText = d => d < 1 ? Math.round(d * 1000 / 10) * 10 + ' м' : (d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)) + ' км';
+
+  // ---------- разбор строки «улица + номер дома» ----------
+  // Номер дома — только число в КОНЦЕ, после названия улицы: «Taepperweg 2», «Hauptstr. 12a», «ул. Ленина, д. 5к1», «Тверская 7/2».
+  // Числа внутри названия не трогаем: «улица 30 Октября», «8 Марта», «1-я Тверская», «Avenida 9 de Julio».
+  // В англо- и франкоязычных адресах номер стоит перед улицей: «10 Downing Street», «5 Rue de Rivoli».
+  const HOUSE = String.raw`\d{1,4}(?:\s?[a-zа-яё])?(?:\s?[\/-]\s?\d{1,4}[a-zа-яё]?)?(?:\s?(?:к|корп\.?|стр\.?)\s?\d{1,3})?`;
+  const HOUSE_PREFIX = String.raw`(?:д\.|дом|nr\.?|no\.?|№|n°|hausnr\.?)?\s*`;
+  const RE_HOUSE_ONLY = new RegExp('^' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'i');
+  const RE_HOUSE_END = new RegExp('^(.*[a-zа-яёß.].*?)[\\s,]+' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'i');
+  const RE_HOUSE_START = /^(\d{1,5}[a-z]?)\s+(.*\b(?:street|st|road|rd|avenue|ave|boulevard|blvd|lane|ln|drive|dr|way|place|pl|court|ct|terrace|crescent|close|row|rue|bd|chemin|allée|allee|impasse|quai|cours|square)\b.*)$/i;
+  // номер — часть названия дороги, а не дом: «Route 66», «Highway 1», «Linie 9»
+  const ROAD_NUM = /(?:^|\s)(?:route|highway|hwy|interstate|linie|line|autobahn|bundesstraße|bundesstrasse|трасса|шоссе\s+[мр]-?)$/i;
+  function parseAddr(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    const parts = t.split(',').map(x => x.trim()).filter(Boolean);
+    let street = '', house = '', numFirst = false; const place = [];
+    for (const p of parts) {
+      if (!house && street && RE_HOUSE_ONLY.test(p)) { house = p.match(RE_HOUSE_ONLY)[1]; continue; }   // «Ленина, д. 5»
+      if (!street) {
+        let m = p.match(RE_HOUSE_START);
+        if (m) { street = m[2]; house = m[1]; numFirst = true; continue; }
+        m = p.match(RE_HOUSE_END);
+        if (m && !ROAD_NUM.test(m[1].trim())) { street = m[1].trim(); house = m[2]; continue; }
+        if (/[a-zа-яёß]/i.test(p) && !RE_HOUSE_ONLY.test(p)) { street = p; continue; }
+      }
+      place.push(p);                                                                                    // город / посёлок после запятой
+    }
+    // «Köln, Taepperweg 2» — город перед улицей
+    if (place.length && !house && parts.length > 1) {
+      const m = parts[parts.length - 1].match(RE_HOUSE_END);
+      if (m && !ROAD_NUM.test(m[1].trim())) { place.unshift(street); street = m[1].trim(); house = m[2]; place.pop(); }
+    }
+    house = house.replace(/\s+/g, '');
+    return { street, house, numFirst, place: place.join(', ') };
+  }
+
   STHub.registerService(ID, ctx => {
     const trip = ctx.trip || {};
     const st = ctx.store.get('route', {}) || {};
+    // точки, сохранённые старой версией, где вместо адреса остался только номер дома («2» + «Taepperweg, Seeberg»)
+    const fixOld = p => { if (!p || p.gps || !/^\d+[a-zA-Z]?$/.test(String(p.name || '').trim()) || !p.sub) return p;
+      const parts = String(p.sub).split(',').map(x => x.trim()).filter(Boolean);
+      return Object.assign({}, p, { name: parts[0] + ' ' + String(p.name).trim(), sub: parts.slice(1).join(', ') }); };
+    st.from = fixOld(st.from); st.to = fixOld(st.to);
     const S = {
       from: st.from || { gps: true, name: 'Моё местоположение' },
       to: st.to || null,
@@ -173,12 +270,46 @@
       return p.lat != null ? p : null;
     }
 
+    // Где искать по умолчанию: рядом с «Откуда» (для «Куда»), иначе рядом с пользователем (GPS),
+    // иначе последнее известное место, иначе место поездки. Город через запятую — ищем там, где сказано.
+    const LAST_POS = 'st_tr_lastpos';
+    let destP = null;
+    function destCenter() {
+      const q = trip.dest || trip.name || '';
+      if (!q) return Promise.resolve(null);
+      const c = ctx.store.get('destLL', null);
+      if (c && c.q === q) return Promise.resolve({ lat: c.lat, lon: c.lon, label: q, kind: 'trip' });
+      return destP || (destP = geoSearch(q, '&limit=1').then(j => {
+        if (!j[0]) return null;
+        ctx.store.set('destLL', { q, lat: +j[0].lat, lon: +j[0].lon });
+        return { lat: +j[0].lat, lon: +j[0].lon, label: q, kind: 'trip' };
+      }).catch(() => { destP = null; return null; }));
+    }
+    async function searchCenter(which) {
+      const other = which === 'to' ? S.from : null;
+      if (other && !other.gps && other.lat != null) return { lat: +other.lat, lon: +other.lon, label: other.name, kind: 'from' };
+      try {
+        const g = await new Promise((ok, no) => navigator.geolocation
+          ? navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude }), no, { timeout: 6000, maximumAge: 600000 })
+          : no());
+        try { localStorage.setItem(LAST_POS, JSON.stringify(Object.assign({ t: Date.now() }, g))); } catch (_) {}
+        return Object.assign(g, { kind: 'me' });
+      } catch (_) {}
+      try { const l = JSON.parse(localStorage.getItem(LAST_POS) || 'null'); if (l && Date.now() - l.t < 6 * 3600e3) return { lat: l.lat, lon: l.lon, kind: 'last' }; } catch (_) {}
+      return destCenter();
+    }
+    const centerHint = c => !c ? 'Не знаю, где вы, — ищу везде. Добавьте город через запятую: «Taepperweg 2, Köln».'
+      : c.kind === 'me' ? 'Сначала ищу рядом с вами. Другой город — через запятую: «Taepperweg 2, Köln».'
+      : c.kind === 'last' ? 'Сначала ищу рядом с вашим последним местом. Другой город — через запятую.'
+      : c.kind === 'from' ? `Сначала ищу рядом с «${c.label}». Другой город — через запятую.`
+      : `Местоположение недоступно — сначала ищу в месте поездки «${c.label}». Другой город — через запятую: «Taepperweg 2, Köln».`;
+
     function pointSheet(which, done) {
       let saved = []; try { saved = JSON.parse(localStorage.getItem('st_mod_guide_' + trip.id + '_saved') || '[]'); } catch (_) {}
       saved = saved.filter(p => p && p.lat != null && p.lon != null);
-      const near = trip.dest || trip.name || '';
       sheet(which === 'from' ? 'Откуда' : 'Куда', `
-        <input class="st-input" id="tr-q" placeholder="Адрес, станция, место${near ? ' · ' + esc(near) : ''}" autocomplete="off" style="margin:6px 0 8px">
+        <input class="st-input" id="tr-q" placeholder="Улица и номер дома, станция, место" autocomplete="off" style="margin:6px 0 4px">
+        <div class="st-muted" id="tr-hint" style="font-size:.76rem;margin:0 4px 8px;min-height:1.1em">Определяю, где вы…</div>
         <div class="tr-list" id="tr-pl">
           <button class="tr-pick" type="button" data-a="gps"><i data-lucide="navigation"></i><span>Моё местоположение<small>По GPS телефона</small></span></button>
           ${saved.length ? saved.slice(0, 30).map((p, k) => `<button class="tr-pick" type="button" data-s="${k}"><i data-lucide="bookmark"></i><span>${esc(p.name)}<small>Из «Гида» · мой план</small></span></button>`).join('')
@@ -187,25 +318,77 @@
         const pick = p => { close(); done(p); };
         root.querySelector('[data-a="gps"]').addEventListener('click', () => pick({ gps: true, name: 'Моё местоположение' }));
         root.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { const p = saved[+b.dataset.s]; pick({ name: p.name, lat: +p.lat, lon: +p.lon, sub: 'Из «Гида»' }); }));
-        const q = root.querySelector('#tr-q'), pl = root.querySelector('#tr-pl'); let timer = null, seq = 0;
-        q.addEventListener('input', () => {
+        const q = root.querySelector('#tr-q'), pl = root.querySelector('#tr-pl'), hint = root.querySelector('#tr-hint'); let timer = null, seq = 0;
+        let center; const centerP = searchCenter(which).then(c => { center = c || null; hint.textContent = centerHint(center); return center; });
+
+        async function find(text, alive) {
+          const a = parseAddr(text), c = await centerP;
+          const line = a.house ? (a.numFirst ? a.house + ' ' + a.street : a.street + ' ' + a.house) : a.street;
+          const local = c && !a.place;           // город не указан — ищем рядом с пользователем
+          // Photon — умеет «ближе к точке» и поиск по началу слова; Nominatim — понимает кириллицу и опечатки.
+          const city = local ? await cityOf(c) : '';
+          const [ph, ph2, nm] = await Promise.all([
+            photon(a.place ? text : line, local ? c : null).catch(() => []),
+            // недописанное слово + город: «Vogelsber» сам по себе находит только «Vogelsberg», а с «Köln» — «Vogelsbergstraße»
+            city && !normTxt(line).includes(normTxt(city)) ? photon(line + ' ' + city, c).catch(() => []) : Promise.resolve([]),
+            geoSearch(a.place ? text : line, local ? `&viewbox=${c.lon - 0.5},${c.lat + 0.3},${c.lon + 0.5},${c.lat - 0.3}` : '').catch(() => null)
+          ]);
+          if (!alive()) return { a, c, j: [] };
+          if (!ph.length && nm === null) throw new Error('offline');
+          // город указан — Nominatim точнее понимает «улица, город»; иначе сначала Photon (ближе к пользователю)
+          let j = a.place ? (nm || []).concat(ph) : ph2.concat(ph, nm || []);
+          // дом рядом не найден — добавляем саму улицу рядом (например, «Aachener Str 100» в Кёльне)
+          if (a.house && local && alive() && !j.some(r => r.address && r.address.house_number && normTxt(r.address.road) === normTxt(a.street) && distKm(c, r) < 20)) {
+            const st = await photon(a.street, c).catch(() => []);
+            j = j.concat(st.filter(r => r.class === 'highway' && distKm(c, r) < 20));
+          }
+          // дом не нашёлся — показываем саму улицу, а не случайные места
+          if (a.house && !j.some(r => r.address && r.address.house_number)) {
+            const streets = j.filter(r => r.class === 'highway' || (r.address && r.address.road && !r.name));
+            if (streets.length) j = streets;
+          }
+          const want = normTxt(a.street);
+          const tier = r => { const ad = r.address || {}, road = normTxt(ad.road || ''), nm = normTxt(r.name || '');
+            const t = !want ? 1 : (nm === want || (!nm && road === want)) ? 0 : (road === want || nm.startsWith(want) || road.startsWith(want)) ? 1 : 2;
+            return t + (a.house && ad.house_number && normTxt(ad.house_number) !== normTxt(a.house) ? 3 : 0) + (a.house && r.name ? 0.5 : 0); };
+          if (local) {
+            j.sort((x, y) => tier(x) - tier(y) || distKm(c, x) - distKm(c, y));
+            // есть совпадения рядом — далёкие (другие страны/континенты) не показываем
+            if (j.some(r => distKm(c, r) < 60)) j = j.filter(r => distKm(c, r) < 300);
+          }
+          return { a, c, j, far: local && j.length && distKm(c, j[0]) > 150 };
+        }
+
+        const onInput = () => {
           clearTimeout(timer); const s = q.value.trim(); if (s.length < 3) return;
           timer = setTimeout(async () => {
             const my = ++seq;
             pl.innerHTML = '<div class="tr-wait"><div class="tr-spin"></div>Ищу…</div>';
             try {
-              // сначала рядом с местом поездки, потом везде
-              let j = near ? await getJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ru&q=${encodeURIComponent(s + ', ' + near)}`, 10000) : [];
-              if (!j.length) j = await getJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ru&q=${encodeURIComponent(s)}`, 10000);
+              let { a, c, j, far } = await find(s, () => my === seq);
               if (my !== seq) return;
-              pl.innerHTML = j.length ? j.map((r, k) => `<button class="tr-pick" type="button" data-r="${k}"><i data-lucide="map-pin"></i><span>${esc(r.name || r.display_name.split(',')[0])}<small>${esc(r.display_name.split(',').slice(1, 4).join(',').trim())}</small></span></button>`).join('')
-                : '<div class="st-muted" style="padding:12px 4px">Ничего не найдено. Попробуйте написать иначе или добавить город.</div>';
+              const seen = new Set();
+              j = j.filter(r => { const n = normTxt(placeLabel(r).name), ad = r.address || {};
+                const k1 = n + '|' + (+r.lat).toFixed(3) + '|' + (+r.lon).toFixed(3), k2 = n + '|' + normTxt(ad.suburb || ad.city_district || '') + '|' + (ad.house_number || '');
+                if (seen.has(k1) || (k2.split('|')[1] && seen.has(k2))) return false; seen.add(k1); seen.add(k2); return true; }).slice(0, 10);
+              const lb = j.map(r => {
+                const l = placeLabel(r), ad = r.address || {};
+                // пользователь указал дом, а на карте его нет — честно говорим, что точка — улица
+                if (a.house && !ad.house_number) l.sub = `дом ${a.house} не найден — точка на улице · ${l.sub}`;
+                if (c && !a.place) l.sub = kmText(distKm(c, { lat: +r.lat, lon: +r.lon })) + (l.sub ? ' · ' + l.sub : '');
+                return l;
+              });
+              const note = far ? `<div class="st-muted" style="padding:6px 4px 10px;font-size:.78rem">Рядом не нашлось — показываю другие города. Уточните город через запятую.</div>` : '';
+              pl.innerHTML = j.length ? note + j.map((r, k) => `<button class="tr-pick" type="button" data-r="${k}"><i data-lucide="map-pin"></i><span>${esc(lb[k].name)}<small>${esc(lb[k].sub)}</small></span></button>`).join('')
+                : '<div class="st-muted" style="padding:12px 4px">Ничего не найдено. Проверьте написание или добавьте город через запятую.</div>';
               icons(pl);
-              pl.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { const r = j[+b.dataset.r];
-                pick({ name: r.name || r.display_name.split(',')[0], sub: r.display_name.split(',').slice(1, 3).join(',').trim(), lat: +r.lat, lon: +r.lon }); }));
-            } catch (_) { if (my === seq) pl.innerHTML = '<div class="st-muted" style="padding:12px 4px">Нет связи с поиском адресов. Проверьте интернет.</div>'; }
-          }, 600);
-        });
+              pl.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { const k = +b.dataset.r, r = j[k];
+                pick({ name: lb[k].name, sub: placeLabel(r).sub, lat: +r.lat, lon: +r.lon }); }));
+            } catch (_) { if (my === seq) pl.innerHTML = `<div class="st-muted" style="padding:12px 4px">${navigator.onLine === false ? 'Нет интернета — поиск адресов недоступен.' : 'Поиск адресов сейчас перегружен. Подождите пару секунд и допишите или сотрите букву.'}</div>`; }
+          }, 700);
+        };
+        q.addEventListener('input', onInput);
+        q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); onInput(); } });
         setTimeout(() => q.focus(), 200);
       });
     }
@@ -213,7 +396,7 @@
     // ---------- поиск маршрута ----------
     async function search(screen) {
       if (!S.to) { pointSheet('to', p => { S.to = p; keep(); search(screen); }); return; }
-      S.busy = true; S.err = ''; S.res = null; screen.refresh();
+      S.busy = true; S.err = ''; S.gpsErr = false; S.res = null; screen.refresh();
       try {
         const [a, b] = await Promise.all([coords(S.from), coords(S.to)]);
         if (!a || !b) throw new Error('У точки нет координат — выберите её из списка');
@@ -224,6 +407,7 @@
         const j = cache[k] || (cache[k] = await getJSON(url, 25000));
         S.res = { list: (j.itineraries || []).filter(it => it.legs && it.legs.some(l => l.mode !== 'WALK')), direct: (j.direct || []).find(d => d.legs && d.legs.every(l => l.mode === 'WALK')) || null };
       } catch (e) {
+        S.gpsErr = !!(e && e.gps);
         S.err = e && e.name === 'AbortError' ? 'Сервис расписаний долго не отвечает. Попробуйте ещё раз или откройте Google Maps.'
           : (e && /геолокац|GPS|координат/i.test(e.message)) ? e.message : 'Не удалось загрузить маршруты. Проверьте интернет или откройте Google Maps.';
       }
@@ -329,7 +513,8 @@
           const local = () => { const d = new Date(Date.now() + 15 * 60000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
           let res = '';
           if (S.busy) res = '<div class="tr-wait"><div class="tr-spin"></div>Ищу маршруты…</div>';
-          else if (S.err) res = `<div class="st-card"><div class="st-muted">${esc(S.err)}</div></div>`;
+          else if (S.err) res = `<div class="st-card"><div class="st-muted">${esc(S.err)}</div>${S.gpsErr ? `<div class="st-muted" style="margin-top:6px">Укажите, откуда едете, — маршрут построится от этого адреса.</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="st-btn" type="button" data-a="pickfrom"><i data-lucide="map-pin"></i>Указать «Откуда»</button><button class="st-btn st-btn-g" type="button" data-a="retry"><i data-lucide="rotate-cw"></i>Ещё раз</button></div>` : ''}</div>`;
           else if (S.res) {
             res = S.res.list.length ? S.res.list.map(itCard).join('')
               : '<div class="st-card"><div class="st-muted">Общественный транспорт между этими точками не найден в этот час. Попробуйте другое время или откройте Google Maps.</div></div>';
@@ -360,6 +545,8 @@
           body.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { S.when = b.dataset.w; if (S.when !== 'now' && !S.time) S.time = local(); screen.refresh(); }));
           body.querySelector('#tr-time')?.addEventListener('change', e => { S.time = e.target.value; });
           body.querySelector('[data-a="go"]').addEventListener('click', () => search(screen));
+          body.querySelector('[data-a="retry"]')?.addEventListener('click', () => search(screen));
+          body.querySelector('[data-a="pickfrom"]')?.addEventListener('click', () => pointSheet('from', p => { S.from = p; S.res = null; S.err = ''; keep(); screen.refresh(); if (S.to) search(screen); }));
           body.querySelector('[data-a="bolt"]')?.addEventListener('click', bolt);
           body.querySelectorAll('[data-it]').forEach(b => b.addEventListener('click', () => openDetail(S.res.list[+b.dataset.it])));
         }
