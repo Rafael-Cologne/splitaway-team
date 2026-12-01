@@ -148,6 +148,7 @@ Issue → ветка от develop → commit и push → Pull Request в develop
 - Напрямую в `main` и `develop` отправить код нельзя — правило GitHub требует PR и 1 одобрение.
 - В описании PR пишем `Closes #<номер задачи>` — задача закроется сама после merge.
 - Для каждого PR Netlify создаёт превью, ссылка появляется в PR.
+- **Версию кэша вручную не меняем.** Netlify при каждой публикации сам ставит новую версию в `public/sw.js` и во все `?v=…` в `public/index.html` (скрипт `scripts/stamp-cache-version.cjs`). Поэтому в PR не бывает конфликтов в строке `SW_VERSION`.
 
 ---
 
