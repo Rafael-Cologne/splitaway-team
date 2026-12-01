@@ -181,6 +181,17 @@
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const normTxt = x => String(x || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss')
     .replace(/\bstr\.?(?=\s|$)/g, 'strasse').replace(/strasse\b/g, 'str').replace(/[.\-]/g, ' ').replace(/\s+/g, ' ').trim();
+  // Город точки (для поиска недописанных составных названий: «Vogelsber» → «Vogelsbergstraße»)
+  const cityCache = {};
+  async function cityOf(c) {
+    const k = c.lat.toFixed(2) + ',' + c.lon.toFixed(2);
+    if (k in cityCache) return cityCache[k];
+    try {
+      const j = await getJSON(`https://photon.komoot.io/reverse?lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&lang=default`, 6000);
+      const p = (j.features && j.features[0] && j.features[0].properties) || {};
+      return (cityCache[k] = p.city || p.town || p.village || p.county || '');
+    } catch (_) { return ''; }
+  }
   // Photon (komoot, бесплатно, без ключа): ищет по началу слова и поднимает ближайшее к точке
   async function photon(q, near) {
     const j = await getJSON(`https://photon.komoot.io/api/?limit=8&lang=default&q=${encodeURIComponent(q)}${near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : ''}`, 8000);
@@ -315,14 +326,17 @@
           const line = a.house ? (a.numFirst ? a.house + ' ' + a.street : a.street + ' ' + a.house) : a.street;
           const local = c && !a.place;           // город не указан — ищем рядом с пользователем
           // Photon — умеет «ближе к точке» и поиск по началу слова; Nominatim — понимает кириллицу и опечатки.
-          const [ph, nm] = await Promise.all([
+          const city = local ? await cityOf(c) : '';
+          const [ph, ph2, nm] = await Promise.all([
             photon(a.place ? text : line, local ? c : null).catch(() => []),
+            // недописанное слово + город: «Vogelsber» сам по себе находит только «Vogelsberg», а с «Köln» — «Vogelsbergstraße»
+            city && !normTxt(line).includes(normTxt(city)) ? photon(line + ' ' + city, c).catch(() => []) : Promise.resolve([]),
             geoSearch(a.place ? text : line, local ? `&viewbox=${c.lon - 0.5},${c.lat + 0.3},${c.lon + 0.5},${c.lat - 0.3}` : '').catch(() => null)
           ]);
           if (!alive()) return { a, c, j: [] };
           if (!ph.length && nm === null) throw new Error('offline');
           // город указан — Nominatim точнее понимает «улица, город»; иначе сначала Photon (ближе к пользователю)
-          let j = a.place ? (nm || []).concat(ph) : ph.concat(nm || []);
+          let j = a.place ? (nm || []).concat(ph) : ph2.concat(ph, nm || []);
           // дом рядом не найден — добавляем саму улицу рядом (например, «Aachener Str 100» в Кёльне)
           if (a.house && local && alive() && !j.some(r => r.address && r.address.house_number && normTxt(r.address.road) === normTxt(a.street) && distKm(c, r) < 20)) {
             const st = await photon(a.street, c).catch(() => []);
