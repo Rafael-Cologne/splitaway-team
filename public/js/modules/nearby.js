@@ -11,18 +11,18 @@
   if (!window.STHub) return;
 
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NEAR_KEYS = ['helperError','noGps','locating','gpsDenied','findMe','all','cafe','shops','fuel','km','places','routing','min','searching','nothing','route','selectedPoint','searchCenter','trip','searchPoint','mapLoad','placesError','addressMissing','routeNotFound','m','ev','parking','allParking','publicParking','privateParking','free','paid'];
+  const NEAR_KEYS = ['helperError','noGps','locating','gpsDenied','findMe','all','cafe','shops','fuel','km','places','routing','min','searching','nothing','route','selectedPoint','searchCenter','trip','searchPoint','mapLoad','placesError','addressMissing','routeNotFound','m','ev','parking','allParking','publicParking','privateParking','free','paid', 'nav'];
   const NEAR_TEXT = {
-    ru:'Не найден nearby-api.js|Нет GPS|Определяем геопозицию…|Нет доступа к геопозиции|Найти меня|Все|Кафе|Магазины|Заправки|км|Места рядом|Строим маршрут…|мин|Поиск мест…|Ничего не найдено|Маршрут|Выбранная точка|Центр поиска|Поездка|Точка поиска|Не удалось загрузить карту|Не удалось загрузить места рядом — проверьте интернет и попробуйте ещё раз|Адрес не указан|Маршрут не найден|м|Электрозаправки|Парковки|Все парковки|Общественные|Частные|Бесплатная|Платная',
-    en:'nearby-api.js not found|GPS unavailable|Finding your location…|Location access denied|Find me|All|Cafés|Shops|Fuel|km|Nearby places|Building route…|min|Searching places…|Nothing found|Route|Selected point|Search center|Trip|Search point|Could not load map|Could not load nearby places — check your internet connection and try again|Address unavailable|Route not found|m|EV charging|Parking|All parking|Public|Private|Free|Paid',
-    de:'nearby-api.js nicht gefunden|GPS nicht verfügbar|Standort wird ermittelt…|Kein Zugriff auf Standort|Meinen Standort finden|Alle|Cafés|Geschäfte|Tankstellen|km|Orte in der Nähe|Route wird berechnet…|Min.|Orte werden gesucht…|Nichts gefunden|Route|Ausgewählter Punkt|Suchzentrum|Reise|Suchpunkt|Karte konnte nicht geladen werden|Orte in der Nähe konnten nicht geladen werden — Internet prüfen und erneut versuchen|Adresse nicht angegeben|Route nicht gefunden|m|Ladestationen|Parkplätze|Alle Parkplätze|Öffentlich|Privat|Kostenlos|Kostenpflichtig',
-    fr:'nearby-api.js introuvable|GPS indisponible|Recherche de votre position…|Accès à la position refusé|Me localiser|Tout|Cafés|Boutiques|Stations-service|km|Lieux à proximité|Calcul de l’itinéraire…|min|Recherche de lieux…|Aucun résultat|Itinéraire|Point sélectionné|Centre de recherche|Voyage|Point de recherche|Impossible de charger la carte|Impossible de charger les lieux à proximité — vérifiez Internet et réessayez|Adresse non indiquée|Itinéraire introuvable|m|Bornes de recharge|Parkings|Tous les parkings|Publics|Privés|Gratuit|Payant',
-    it:'nearby-api.js non trovato|GPS non disponibile|Ricerca della posizione…|Accesso alla posizione negato|Trova la mia posizione|Tutti|Caffè|Negozi|Carburante|km|Luoghi vicini|Calcolo itinerario…|min|Ricerca luoghi…|Nessun risultato|Itinerario|Punto selezionato|Centro ricerca|Viaggio|Punto ricerca|Impossibile caricare la mappa|Impossibile caricare i luoghi vicini — controlla Internet e riprova|Indirizzo non disponibile|Itinerario non trovato|m|Colonnine di ricarica|Parcheggi|Tutti i parcheggi|Pubblici|Privati|Gratuito|A pagamento',
-    es:'No se encontró nearby-api.js|GPS no disponible|Buscando ubicación…|Acceso a la ubicación denegado|Encontrarme|Todos|Cafés|Tiendas|Gasolineras|km|Lugares cercanos|Calculando ruta…|min|Buscando lugares…|No se encontró nada|Ruta|Punto seleccionado|Centro de búsqueda|Viaje|Punto de búsqueda|No se pudo cargar el mapa|No se pudieron cargar lugares cercanos: revisa Internet e inténtalo de nuevo|Dirección no indicada|Ruta no encontrada|m|Puntos de carga|Aparcamientos|Todos los aparcamientos|Públicos|Privados|Gratis|De pago',
-    pt:'nearby-api.js não encontrado|GPS indisponível|A obter localização…|Acesso à localização negado|Encontrar-me|Todos|Cafés|Lojas|Combustível|km|Locais próximos|A calcular percurso…|min|A procurar locais…|Nada encontrado|Percurso|Ponto selecionado|Centro da pesquisa|Viagem|Ponto de pesquisa|Não foi possível carregar o mapa|Não foi possível carregar locais próximos — verifique a Internet e tente novamente|Morada não indicada|Percurso não encontrado|m|Postos de carregamento|Estacionamento|Todos os parques|Públicos|Privados|Gratuito|Pago',
-    pl:'Nie znaleziono nearby-api.js|GPS niedostępny|Ustalanie lokalizacji…|Brak dostępu do lokalizacji|Znajdź mnie|Wszystkie|Kawiarnie|Sklepy|Stacje paliw|km|Miejsca w pobliżu|Wyznaczanie trasy…|min|Wyszukiwanie miejsc…|Nic nie znaleziono|Trasa|Wybrany punkt|Środek wyszukiwania|Podróż|Punkt wyszukiwania|Nie udało się załadować mapy|Nie udało się wczytać pobliskich miejsc — sprawdź Internet i spróbuj ponownie|Brak adresu|Nie znaleziono trasy|m|Ładowarki|Parkingi|Wszystkie parkingi|Publiczne|Prywatne|Bezpłatny|Płatny',
-    el:'Δεν βρέθηκε το nearby-api.js|Το GPS δεν είναι διαθέσιμο|Εντοπισμός θέσης…|Δεν επιτρέπεται η πρόσβαση στη θέση|Εντοπισμός μου|Όλα|Καφέ|Καταστήματα|Καύσιμα|χλμ.|Κοντινά μέρη|Υπολογισμός διαδρομής…|λεπ.|Αναζήτηση μερών…|Δεν βρέθηκε τίποτα|Διαδρομή|Επιλεγμένο σημείο|Κέντρο αναζήτησης|Ταξίδι|Σημείο αναζήτησης|Δεν ήταν δυνατή η φόρτωση του χάρτη|Δεν ήταν δυνατή η φόρτωση κοντινών μερών — ελέγξτε το διαδίκτυο και δοκιμάστε ξανά|Δεν υπάρχει διεύθυνση|Δεν βρέθηκε διαδρομή|μ.|Σταθμοί φόρτισης|Στάθμευση|Όλοι οι χώροι στάθμευσης|Δημόσιοι|Ιδιωτικοί|Δωρεάν|Επί πληρωμή',
-    tr:'nearby-api.js bulunamadı|GPS kullanılamıyor|Konum belirleniyor…|Konum erişimi reddedildi|Konumumu bul|Tümü|Kafeler|Mağazalar|Benzinlikler|km|Yakındaki yerler|Rota oluşturuluyor…|dk|Yerler aranıyor…|Sonuç bulunamadı|Rota|Seçilen nokta|Arama merkezi|Gezi|Arama noktası|Harita yüklenemedi|Yakındaki yerler yüklenemedi — interneti kontrol edip tekrar deneyin|Adres belirtilmemiş|Rota bulunamadı|m|Şarj istasyonları|Otoparklar|Tüm otoparklar|Halka açık|Özel|Ücretsiz|Ücretli'
+    ru:'Не найден nearby-api.js|Нет GPS|Определяем геопозицию…|Нет доступа к геопозиции|Найти меня|Все|Кафе|Магазины|Заправки|км|Места рядом|Строим маршрут…|мин|Поиск мест…|Ничего не найдено|Маршрут|Выбранная точка|Центр поиска|Поездка|Точка поиска|Не удалось загрузить карту|Не удалось загрузить места рядом — проверьте интернет и попробуйте ещё раз|Адрес не указан|Маршрут не найден|м|Электрозаправки|Парковки|Все парковки|Общественные|Частные|Бесплатная|Платная|Навигатор',
+    en:'nearby-api.js not found|GPS unavailable|Finding your location…|Location access denied|Find me|All|Cafés|Shops|Fuel|km|Nearby places|Building route…|min|Searching places…|Nothing found|Route|Selected point|Search center|Trip|Search point|Could not load map|Could not load nearby places — check your internet connection and try again|Address unavailable|Route not found|m|EV charging|Parking|All parking|Public|Private|Free|Paid|Navigator',
+    de:'nearby-api.js nicht gefunden|GPS nicht verfügbar|Standort wird ermittelt…|Kein Zugriff auf Standort|Meinen Standort finden|Alle|Cafés|Geschäfte|Tankstellen|km|Orte in der Nähe|Route wird berechnet…|Min.|Orte werden gesucht…|Nichts gefunden|Route|Ausgewählter Punkt|Suchzentrum|Reise|Suchpunkt|Karte konnte nicht geladen werden|Orte in der Nähe konnten nicht geladen werden — Internet prüfen und erneut versuchen|Adresse nicht angegeben|Route nicht gefunden|m|Ladestationen|Parkplätze|Alle Parkplätze|Öffentlich|Privat|Kostenlos|Kostenpflichtig|Navi',
+    fr:'nearby-api.js introuvable|GPS indisponible|Recherche de votre position…|Accès à la position refusé|Me localiser|Tout|Cafés|Boutiques|Stations-service|km|Lieux à proximité|Calcul de l’itinéraire…|min|Recherche de lieux…|Aucun résultat|Itinéraire|Point sélectionné|Centre de recherche|Voyage|Point de recherche|Impossible de charger la carte|Impossible de charger les lieux à proximité — vérifiez Internet et réessayez|Adresse non indiquée|Itinéraire introuvable|m|Bornes de recharge|Parkings|Tous les parkings|Publics|Privés|Gratuit|Payant|GPS',
+    it:'nearby-api.js non trovato|GPS non disponibile|Ricerca della posizione…|Accesso alla posizione negato|Trova la mia posizione|Tutti|Caffè|Negozi|Carburante|km|Luoghi vicini|Calcolo itinerario…|min|Ricerca luoghi…|Nessun risultato|Itinerario|Punto selezionato|Centro ricerca|Viaggio|Punto ricerca|Impossibile caricare la mappa|Impossibile caricare i luoghi vicini — controlla Internet e riprova|Indirizzo non disponibile|Itinerario non trovato|m|Colonnine di ricarica|Parcheggi|Tutti i parcheggi|Pubblici|Privati|Gratuito|A pagamento|Navigatore',
+    es:'No se encontró nearby-api.js|GPS no disponible|Buscando ubicación…|Acceso a la ubicación denegado|Encontrarme|Todos|Cafés|Tiendas|Gasolineras|km|Lugares cercanos|Calculando ruta…|min|Buscando lugares…|No se encontró nada|Ruta|Punto seleccionado|Centro de búsqueda|Viaje|Punto de búsqueda|No se pudo cargar el mapa|No se pudieron cargar lugares cercanos: revisa Internet e inténtalo de nuevo|Dirección no indicada|Ruta no encontrada|m|Puntos de carga|Aparcamientos|Todos los aparcamientos|Públicos|Privados|Gratis|De pago|Navegador',
+    pt:'nearby-api.js não encontrado|GPS indisponível|A obter localização…|Acesso à localização negado|Encontrar-me|Todos|Cafés|Lojas|Combustível|km|Locais próximos|A calcular percurso…|min|A procurar locais…|Nada encontrado|Percurso|Ponto selecionado|Centro da pesquisa|Viagem|Ponto de pesquisa|Não foi possível carregar o mapa|Não foi possível carregar locais próximos — verifique a Internet e tente novamente|Morada não indicada|Percurso não encontrado|m|Postos de carregamento|Estacionamento|Todos os parques|Públicos|Privados|Gratuito|Pago|Navegador',
+    pl:'Nie znaleziono nearby-api.js|GPS niedostępny|Ustalanie lokalizacji…|Brak dostępu do lokalizacji|Znajdź mnie|Wszystkie|Kawiarnie|Sklepy|Stacje paliw|km|Miejsca w pobliżu|Wyznaczanie trasy…|min|Wyszukiwanie miejsc…|Nic nie znaleziono|Trasa|Wybrany punkt|Środek wyszukiwania|Podróż|Punkt wyszukiwania|Nie udało się załadować mapy|Nie udało się wczytać pobliskich miejsc — sprawdź Internet i spróbuj ponownie|Brak adresu|Nie znaleziono trasy|m|Ładowarki|Parkingi|Wszystkie parkingi|Publiczne|Prywatne|Bezpłatny|Płatny|Nawigacja',
+    el:'Δεν βρέθηκε το nearby-api.js|Το GPS δεν είναι διαθέσιμο|Εντοπισμός θέσης…|Δεν επιτρέπεται η πρόσβαση στη θέση|Εντοπισμός μου|Όλα|Καφέ|Καταστήματα|Καύσιμα|χλμ.|Κοντινά μέρη|Υπολογισμός διαδρομής…|λεπ.|Αναζήτηση μερών…|Δεν βρέθηκε τίποτα|Διαδρομή|Επιλεγμένο σημείο|Κέντρο αναζήτησης|Ταξίδι|Σημείο αναζήτησης|Δεν ήταν δυνατή η φόρτωση του χάρτη|Δεν ήταν δυνατή η φόρτωση κοντινών μερών — ελέγξτε το διαδίκτυο και δοκιμάστε ξανά|Δεν υπάρχει διεύθυνση|Δεν βρέθηκε διαδρομή|μ.|Σταθμοί φόρτισης|Στάθμευση|Όλοι οι χώροι στάθμευσης|Δημόσιοι|Ιδιωτικοί|Δωρεάν|Επί πληρωμή|Πλοηγός',
+    tr:'nearby-api.js bulunamadı|GPS kullanılamıyor|Konum belirleniyor…|Konum erişimi reddedildi|Konumumu bul|Tümü|Kafeler|Mağazalar|Benzinlikler|km|Yakındaki yerler|Rota oluşturuluyor…|dk|Yerler aranıyor…|Sonuç bulunamadı|Rota|Seçilen nokta|Arama merkezi|Gezi|Arama noktası|Harita yüklenemedi|Yakındaki yerler yüklenemedi — interneti kontrol edip tekrar deneyin|Adres belirtilmemiş|Rota bulunamadı|m|Şarj istasyonları|Otoparklar|Tüm otoparklar|Halka açık|Özel|Ücretsiz|Ücretli|Navigasyon'
   };
   const ntxt = key => (NEAR_TEXT[typeof getLang === 'function' ? getLang() : 'ru'] || NEAR_TEXT.en).split('|')[NEAR_KEYS.indexOf(key)] || key;
   window.STNearbyText = ntxt;
@@ -49,19 +49,28 @@
   }
 
   STHub.registerService('nearby', ctx => {
-    let lat = 52.5200, lon = 13.4050;
+    let lat = ctx.store.get('lastLat', 52.5200), lon = ctx.store.get('lastLon', 13.4050);
     let type = ctx.store.get('type', 'all'), radius = ctx.store.get('radius', 2000);
     let pAccess = ctx.store.get('pAccess', 'all');
     let map, layer, uMark, circle, rLine;
 
-    const locate = manual => {
-      if (!('geolocation' in navigator)) return manual && ctx.toast(ntxt('noGps'));
+    const locate = manual => new Promise(resolve => {
+      if (!('geolocation' in navigator)) {
+        if (manual) ctx.toast(ntxt('noGps'));
+        return resolve(false);
+      }
       if (manual) ctx.toast(ntxt('locating'));
       navigator.geolocation.getCurrentPosition(p => {
         lat = p.coords.latitude; lon = p.coords.longitude;
-        document.getElementById('nb-rad')?.dispatchEvent(new Event('change'));
-      }, () => manual && ctx.toast(ntxt('gpsDenied')), { enableHighAccuracy: true, timeout: 6000 });
-    };
+        ctx.store.set('lastLat', lat); ctx.store.set('lastLon', lon);
+        if (manual) document.getElementById('nb-rad')?.dispatchEvent(new Event('change'));
+        resolve(true);
+      }, () => {
+        if (manual) ctx.toast(ntxt('gpsDenied'));
+        resolve(false);
+      }, { enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 });
+    });
+
 
     ctx.openScreen({
       title: ctx.title,
@@ -109,6 +118,14 @@
           uMark = L.circleMarker(new Array(lat, lon), { radius: 8, color: '#fff', weight: 2, fillColor: '#e74c3c', fillOpacity: 1 }).addTo(map).bindPopup(`<b>${esc(lbl)}</b>`);
           if (fit) map.fitBounds(circle.getBounds(), { padding: new Array(15, 15) });
         };
+        const openNav = p => {
+          const isApple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
+          const url = isApple
+            ? 'https://' + ['maps', 'apple', 'com'].join('.') + `/?daddr=${p.lat},${p.lon}&q=${encodeURIComponent(p.name)}`
+            : 'https://' + ['www', 'google', 'com'].join('.') + `/maps/dir/?api=1&destination=${p.lat},${p.lon}`;
+          window.open(url, '_blank', 'noopener');
+        };
+
 
         const buildRoute = async p => {
           ctx.toast(ntxt('routing'));
@@ -145,14 +162,18 @@
               const feeTxt = /^no$/i.test(p.fee) ? ' • ' + ntxt('free') : /^(yes|conditional)$/i.test(p.fee) ? ' • ' + ntxt('paid') : '';
               const hoursTxt = (p.category === 'Кафе' || p.category === 'Магазин') && p.hours ? ` • 🕒 ${p.hours}` : '';
               const icon = L.divIcon({ className: '', html: `<div class="nb-pin" style="background:${st.c}">${st.e}</div>`, iconSize: new Array(32, 32), iconAnchor: new Array(16, 16), popupAnchor: new Array(0, -16) });
-              const m = L.marker(new Array(p.lat, p.lon), { icon }).bindPopup(`<b>${esc(p.name)}</b><br>${esc(st.label)}${esc(feeTxt)}${esc(hoursTxt)} • ${api.fmtDist(p.distance)}<br>${esc(p.address)}`).addTo(layer);
+             
+              const m = L.marker(new Array(p.lat, p.lon), { icon }).bindPopup(`<b>${esc(p.name)}</b><br>${esc(st.label)}${esc(feeTxt)}${esc(hoursTxt)} • ${api.fmtDist(p.distance)}<br>${esc(p.address)}<br><a href="#" class="nb-pop-nav" style="color:#2980b9;font-weight:600;">↗ ${ntxt('nav')}</a>`).addTo(layer);
+              m.on('popupopen', e => { const a = e.popup.getElement()?.querySelector('.nb-pop-nav'); if (a) a.onclick = ev => { ev.preventDefault(); openNav(p); }; });
 
               const card = document.createElement('div');
               card.className = 'st-card'; card.style.cssText = 'cursor:pointer;margin-bottom:8px;';
-              card.innerHTML = `<div class="st-row" style="padding:0;"><span class="st-row-ic">${st.e}</span><span class="st-row-txt"><span class="st-row-ttl">${esc(p.name)} <span class="st-muted">(${api.fmtDist(p.distance)})</span></span><span class="st-muted" style="font-size:12px;">${esc(st.label)}${esc(feeTxt)}${esc(hoursTxt)} • ${esc(p.address)}</span></span><button class="st-btn st-btn-g nb-go" style="padding:6px 10px;font-size:12px;">🧭 ${ntxt('route')}</button></div>`;
+              card.innerHTML = `<div class="st-row" style="padding:0;"><span class="st-row-ic">${st.e}</span><span class="st-row-txt"><span class="st-row-ttl">${esc(p.name)} <span class="st-muted">(${api.fmtDist(p.distance)})</span></span><span class="st-muted" style="font-size:12px;">${esc(st.label)}${esc(feeTxt)}${esc(hoursTxt)} • ${esc(p.address)}</span></span><div style="display:flex;gap:4px;flex-shrink:0;"><button class="st-btn st-btn-g nb-go" style="padding:6px 8px;font-size:12px;">🧭 ${ntxt('route')}</button><button class="st-btn st-btn-g nb-nav" style="padding:6px 8px;font-size:12px;" title="${ntxt('nav')}">↗ ${ntxt('nav')}</button></div></div>`;
               card.onclick = () => { body.querySelectorAll('.st-card').forEach(x => x.classList.remove('nb-card-on')); card.classList.add('nb-card-on'); map.flyTo(new Array(p.lat, p.lon), 16, { duration: 0.7 }); m.openPopup(); };
               card.querySelector('.nb-go').onclick = e => { e.stopPropagation(); buildRoute(p); };
+              card.querySelector('.nb-nav').onclick = e => { e.stopPropagation(); openNav(p); };
               list.appendChild(card);
+
             });
           } catch (e) { list.innerHTML = `<div class="st-empty"><div>${esc(e.message)}</div></div>`; }
         };
@@ -168,9 +189,14 @@
         body.querySelector('#nb-rad').onchange = e => { radius = +e.target.value; ctx.store.set('radius', radius); clearRoute(); updateCenter(ntxt('searchCenter'), true); loadPlaces(); };
         body.querySelector('#nb-roff').onclick = clearRoute;
 
-        if (ctx.trip?.dest) { const c = await api.geocodeCity(ctx.trip.dest); if (c) { lat = c.lat; lon = c.lon; } }
-        updateCenter(ctx.trip?.dest ? `${ntxt('trip')}: ${ctx.trip.dest}` : ntxt('searchPoint'), true);
-        loadPlaces(); locate(false);
+        body.querySelector('#nb-list').innerHTML = `<div class="st-empty"><div>${ntxt('locating')}</div></div>`;
+        const hasGps = await locate(false);
+        if (!hasGps && ctx.trip?.dest) {
+          const c = await api.geocodeCity(ctx.trip.dest);
+          if (c) { lat = c.lat; lon = c.lon; }
+        }
+        updateCenter(!hasGps && ctx.trip?.dest ? `${ntxt('trip')}: ${ctx.trip.dest}` : ntxt('searchPoint'), true);
+        loadPlaces();
       }
     });
   });
