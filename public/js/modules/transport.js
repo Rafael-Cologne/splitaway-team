@@ -44,7 +44,11 @@
   STHub.addStyles(ID, `
     .tr-od{position:relative;padding:6px 52px 6px 14px;border-radius:22px;background:var(--hub-card);border:1px solid var(--hub-card-b);box-shadow:var(--hub-shadow)}
     .tr-pt{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;font:inherit;color:var(--text);text-align:left;padding:12px 0;cursor:pointer;min-height:54px}
-    .tr-pt+.tr-pt{border-top:1px solid var(--hub-card-b)}
+    .tr-ptw{display:flex;align-items:center;gap:6px}
+    .tr-ptw+.tr-ptw{border-top:1px solid var(--hub-card-b)}
+    .tr-x{flex-shrink:0;width:30px;height:30px;border-radius:50%;border:0;background:rgba(127,127,127,.14);color:var(--t2);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+    .tr-x svg{width:16px;height:16px}
+    .tr-sec{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--t2);padding:12px 6px 4px}
     .tr-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;border:3px solid #6a4df4;background:var(--hub-card)}
     .tr-dot.to{border-color:#E5484D;border-radius:4px}
     .tr-pt span{flex:1;min-width:0}
@@ -174,7 +178,7 @@
 
   // Поиск адресов: публичный Nominatim иногда отвечает отказом (лимит 1 запрос/с) — одна повторная попытка
   async function geoSearch(q, extra) {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=10&addressdetails=1&accept-language=ru${extra || ''}&q=${encodeURIComponent(q)}`;
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=10&addressdetails=1&accept-language=xx${extra || ''}&q=${encodeURIComponent(q)}`;
     try { return await getJSON(url, 10000); }
     catch (_) { await new Promise(r => setTimeout(r, 1300)); return await getJSON(url, 12000); }
   }
@@ -189,9 +193,12 @@
     try {
       const j = await getJSON(`https://photon.komoot.io/reverse?lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&lang=default`, 6000);
       const p = (j.features && j.features[0] && j.features[0].properties) || {};
-      return (cityCache[k] = p.city || p.town || p.village || p.county || '');
-    } catch (_) { return ''; }
+      return (cityCache[k] = { city: p.city || p.town || p.village || p.county || '', cc: String(p.countrycode || '').toLowerCase() });
+    } catch (_) { return { city: '', cc: '' }; }
   }
+  // Сербия: улицы на карте записаны кириллицей, а люди часто пишут латиницей («Knez Mihailova» → «Кнез Михаилова»)
+  const SR = { lj:'љ', nj:'њ', 'dž':'џ', a:'а', b:'б', c:'ц', 'č':'ч', 'ć':'ћ', d:'д', 'đ':'ђ', dj:'ђ', e:'е', f:'ф', g:'г', h:'х', i:'и', j:'ј', k:'к', l:'л', m:'м', n:'н', o:'о', p:'п', r:'р', s:'с', 'š':'ш', t:'т', u:'у', v:'в', z:'з', 'ž':'ж' };
+  const toSerbianCyr = t => String(t).replace(/lj|nj|dž|dj|[a-zčćđšž]/gi, m => { const c = SR[m.toLowerCase()]; return !c ? m : m[0] === m[0].toUpperCase() ? c[0].toUpperCase() + c.slice(1) : c; });
   // Photon (komoot, бесплатно, без ключа): ищет по началу слова и поднимает ближайшее к точке
   async function photon(q, near) {
     const j = await getJSON(`https://photon.komoot.io/api/?limit=8&lang=default&q=${encodeURIComponent(q)}${near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : ''}`, 8000);
@@ -208,16 +215,18 @@
     const h = Math.sin(dLa / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLo / 2) ** 2;
     return 2 * R * Math.asin(Math.sqrt(h));
   }
-  const kmText = d => d < 1 ? Math.round(d * 1000 / 10) * 10 + ' м' : (d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)) + ' км';
+  // расстояние: «км/м» по-русски, «km/m» на остальных языках
+  const kmText = d => { const ru = (typeof getLang === 'function' ? getLang() : 'ru') === 'ru', dot = typeof getLang === 'function' && getLang() === 'en';
+    return d < 1 ? Math.round(d * 100) * 10 + (ru ? ' м' : ' m') : (d < 10 ? d.toFixed(1).replace('.', dot ? '.' : ',') : Math.round(d)) + (ru ? ' км' : ' km'); };
 
   // ---------- разбор строки «улица + номер дома» ----------
   // Номер дома — только число в КОНЦЕ, после названия улицы: «Taepperweg 2», «Hauptstr. 12a», «ул. Ленина, д. 5к1», «Тверская 7/2».
   // Числа внутри названия не трогаем: «улица 30 Октября», «8 Марта», «1-я Тверская», «Avenida 9 de Julio».
   // В англо- и франкоязычных адресах номер стоит перед улицей: «10 Downing Street», «5 Rue de Rivoli».
-  const HOUSE = String.raw`\d{1,4}(?:\s?[a-zа-яё])?(?:\s?[\/-]\s?\d{1,4}[a-zа-яё]?)?(?:\s?(?:к|корп\.?|стр\.?)\s?\d{1,3})?`;
+  const HOUSE = String.raw`\d{1,4}(?:\s?[a-zа-яёα-ω])?(?:\s?[\/-]\s?\d{1,4}[a-zа-яёα-ω]?)?(?:\s?(?:к|корп\.?|стр\.?)\s?\d{1,3})?`;
   const HOUSE_PREFIX = String.raw`(?:д\.|дом|nr\.?|no\.?|№|n°|hausnr\.?)?\s*`;
-  const RE_HOUSE_ONLY = new RegExp('^' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'i');
-  const RE_HOUSE_END = new RegExp('^(.*[a-zа-яёß.].*?)[\\s,]+' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'i');
+  const RE_HOUSE_ONLY = new RegExp('^' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'iu');
+  const RE_HOUSE_END = new RegExp('^(.*[\\p{L}.].*?)[\\s,]+' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'iu');   // любой алфавит: латиница, кириллица, греческий
   const RE_HOUSE_START = /^(\d{1,5}[a-z]?)\s+(.*\b(?:street|st|road|rd|avenue|ave|boulevard|blvd|lane|ln|drive|dr|way|place|pl|court|ct|terrace|crescent|close|row|rue|bd|chemin|allée|allee|impasse|quai|cours|square)\b.*)$/i;
   // номер — часть названия дороги, а не дом: «Route 66», «Highway 1», «Linie 9»
   const ROAD_NUM = /(?:^|\s)(?:route|highway|hwy|interstate|linie|line|autobahn|bundesstraße|bundesstrasse|трасса|шоссе\s+[мр]-?)$/i;
@@ -232,7 +241,7 @@
         if (m) { street = m[2]; house = m[1]; numFirst = true; continue; }
         m = p.match(RE_HOUSE_END);
         if (m && !ROAD_NUM.test(m[1].trim())) { street = m[1].trim(); house = m[2]; continue; }
-        if (/[a-zа-яёß]/i.test(p) && !RE_HOUSE_ONLY.test(p)) { street = p; continue; }
+        if (/\p{L}/u.test(p) && !RE_HOUSE_ONLY.test(p)) { street = p; continue; }
       }
       place.push(p);                                                                                    // город / посёлок после запятой
     }
@@ -273,6 +282,15 @@
     // Где искать по умолчанию: рядом с «Откуда» (для «Куда»), иначе рядом с пользователем (GPS),
     // иначе последнее известное место, иначе место поездки. Город через запятую — ищем там, где сказано.
     const LAST_POS = 'st_tr_lastpos';
+    // последние выбранные места (8 штук, новые сверху) — показываем под «Моё местоположение»
+    const RECENT = 'st_tr_recent';
+    const getRecent = () => { try { const l = JSON.parse(localStorage.getItem(RECENT) || '[]'); return Array.isArray(l) ? l.filter(p => p && p.name && p.lat != null) : []; } catch (_) { return []; } };
+    function addRecent(p) {
+      if (!p || p.gps || p.lat == null) return;
+      const same = r => r.name === p.name && Math.abs(r.lat - p.lat) < 0.0005 && Math.abs(r.lon - p.lon) < 0.0005;
+      const list = [{ name: p.name, sub: p.sub || '', lat: +p.lat, lon: +p.lon }].concat(getRecent().filter(r => !same(r))).slice(0, 8);
+      try { localStorage.setItem(RECENT, JSON.stringify(list)); } catch (_) {}
+    }
     let destP = null;
     function destCenter() {
       const q = trip.dest || trip.name || '';
@@ -298,47 +316,56 @@
       try { const l = JSON.parse(localStorage.getItem(LAST_POS) || 'null'); if (l && Date.now() - l.t < 6 * 3600e3) return { lat: l.lat, lon: l.lon, kind: 'last' }; } catch (_) {}
       return destCenter();
     }
-    const centerHint = c => !c ? 'Не знаю, где вы, — ищу везде. Добавьте город через запятую: «Taepperweg 2, Köln».'
-      : c.kind === 'me' ? 'Сначала ищу рядом с вами. Другой город — через запятую: «Taepperweg 2, Köln».'
-      : c.kind === 'last' ? 'Сначала ищу рядом с вашим последним местом. Другой город — через запятую.'
-      : c.kind === 'from' ? `Сначала ищу рядом с «${c.label}». Другой город — через запятую.`
-      : `Местоположение недоступно — сначала ищу в месте поездки «${c.label}». Другой город — через запятую: «Taepperweg 2, Köln».`;
+    // подсказка — готовыми фразами (их переводит словарь модулей), название места не переводим
+    const centerHint = c => !c ? '<span>Не знаю, где вы, — ищу везде. Добавьте город через запятую.</span>'
+      : c.kind === 'me' ? '<span>Сначала ищу рядом с вами. Другой город — через запятую.</span>'
+      : c.kind === 'last' ? '<span>Сначала ищу рядом с вашим последним местом. Другой город — через запятую.</span>'
+      : c.kind === 'from' ? '<span>Сначала ищу рядом с точкой «Откуда». Другой город — через запятую.</span>'
+      : '<span>Местоположение недоступно — сначала ищу в месте поездки:</span> <b translate="no">' + esc(c.label) + '</b>. <span>Другой город — через запятую.</span>';
 
     function pointSheet(which, done) {
       let saved = []; try { saved = JSON.parse(localStorage.getItem('st_mod_guide_' + trip.id + '_saved') || '[]'); } catch (_) {}
       saved = saved.filter(p => p && p.lat != null && p.lon != null);
+      const recent = getRecent();
       sheet(which === 'from' ? 'Откуда' : 'Куда', `
         <input class="st-input" id="tr-q" placeholder="Улица и номер дома, станция, место" autocomplete="off" style="margin:6px 0 4px">
         <div class="st-muted" id="tr-hint" style="font-size:.76rem;margin:0 4px 8px;min-height:1.1em">Определяю, где вы…</div>
         <div class="tr-list" id="tr-pl">
           <button class="tr-pick" type="button" data-a="gps"><i data-lucide="navigation"></i><span>Моё местоположение<small>По GPS телефона</small></span></button>
+          ${recent.length ? '<div class="tr-sec">Недавние</div>' + recent.map((p, k) => `<button class="tr-pick" type="button" data-rc="${k}"><i data-lucide="history"></i><span>${esc(p.name)}<small>${esc(p.sub || '')}</small></span></button>`).join('') : ''}
           ${saved.length ? saved.slice(0, 30).map((p, k) => `<button class="tr-pick" type="button" data-s="${k}"><i data-lucide="bookmark"></i><span>${esc(p.name)}<small>Из «Гида» · мой план</small></span></button>`).join('')
             : '<div class="st-muted" style="padding:10px 4px">Места, сохранённые в «Гиде» (мой план), появятся здесь.</div>'}
         </div>`, (root, close) => {
-        const pick = p => { close(); done(p); };
+        const pick = p => { addRecent(p); close(); done(p); };
+        root.querySelectorAll('[data-rc]').forEach(b => b.addEventListener('click', () => { const p = recent[+b.dataset.rc]; pick({ name: p.name, sub: p.sub, lat: +p.lat, lon: +p.lon }); }));
         root.querySelector('[data-a="gps"]').addEventListener('click', () => pick({ gps: true, name: 'Моё местоположение' }));
         root.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { const p = saved[+b.dataset.s]; pick({ name: p.name, lat: +p.lat, lon: +p.lon, sub: 'Из «Гида»' }); }));
         const q = root.querySelector('#tr-q'), pl = root.querySelector('#tr-pl'), hint = root.querySelector('#tr-hint'); let timer = null, seq = 0;
-        let center; const centerP = searchCenter(which).then(c => { center = c || null; hint.textContent = centerHint(center); return center; });
+        const startList = [...pl.childNodes];   // «Моё местоположение», недавние и места из «Гида» — вернуть, если строку стёрли
+        let center; const centerP = searchCenter(which).then(c => { center = c || null; hint.innerHTML = centerHint(center); if (window.STModuleUI) STModuleUI.localize(hint); return center; });
 
         async function find(text, alive) {
           const a = parseAddr(text), c = await centerP;
           const line = a.house ? (a.numFirst ? a.house + ' ' + a.street : a.street + ' ' + a.house) : a.street;
           const local = c && !a.place;           // город не указан — ищем рядом с пользователем
           // Photon — умеет «ближе к точке» и поиск по началу слова; Nominatim — понимает кириллицу и опечатки.
-          const city = local ? await cityOf(c) : '';
-          const [ph, ph2, nm] = await Promise.all([
+          const where = local ? await cityOf(c) : { city: '', cc: '' }, city = where.city;
+          const srLatin = where.cc === 'rs' && /[a-z]/i.test(line) && !/[а-яё]/i.test(line);
+          const nmP = geoSearch(a.place ? text : line, local ? `&viewbox=${c.lon - 0.5},${c.lat + 0.3},${c.lon + 0.5},${c.lat - 0.3}` : '').catch(() => null);
+          const [ph, ph2, ph3] = await Promise.all([
             photon(a.place ? text : line, local ? c : null).catch(() => []),
             // недописанное слово + город: «Vogelsber» сам по себе находит только «Vogelsberg», а с «Köln» — «Vogelsbergstraße»
             city && !normTxt(line).includes(normTxt(city)) ? photon(line + ' ' + city, c).catch(() => []) : Promise.resolve([]),
-            geoSearch(a.place ? text : line, local ? `&viewbox=${c.lon - 0.5},${c.lat + 0.3},${c.lon + 0.5},${c.lat - 0.3}` : '').catch(() => null)
+            srLatin ? photon(toSerbianCyr(line), c).catch(() => []) : Promise.resolve([])
           ]);
+          // Photon ответил — Nominatim ждём не дольше 2,5 с (он медленнее и с лимитом запросов)
+          const nm = await (ph.length || ph2.length || ph3.length ? Promise.race([nmP, pause(2500).then(() => [])]) : nmP);
           if (!alive()) return { a, c, j: [] };
           if (!ph.length && nm === null) throw new Error('offline');
           // город указан — Nominatim точнее понимает «улица, город»; иначе сначала Photon (ближе к пользователю)
-          let j = a.place ? (nm || []).concat(ph) : ph2.concat(ph, nm || []);
+          let j = a.place ? (nm || []).concat(ph) : ph2.concat(ph3, ph, nm || []);
           // дом рядом не найден — добавляем саму улицу рядом (например, «Aachener Str 100» в Кёльне)
-          if (a.house && local && alive() && !j.some(r => r.address && r.address.house_number && normTxt(r.address.road) === normTxt(a.street) && distKm(c, r) < 20)) {
+          if (a.house && local && alive() && !j.some(r => r.address && r.address.house_number && normTxt(r.address.road).startsWith(normTxt(a.street)) && distKm(c, r) < 20)) {
             const st = await photon(a.street, c).catch(() => []);
             j = j.concat(st.filter(r => r.class === 'highway' && distKm(c, r) < 20));
           }
@@ -348,19 +375,37 @@
             if (streets.length) j = streets;
           }
           const want = normTxt(a.street);
+          // Порядок: ближе — выше, но с поправкой на точность совпадения.
+          // 0 — название совпало целиком, 1 — название начинается с введённого, 2 — заведение на этой улице, 3 — остальное.
+          // Указан дом: точный номер ×0,35 (выше улицы без номера), чужой номер ×8, улица без номера ×1,2.
+          const wants = [want].concat(srLatin ? [normTxt(toSerbianCyr(a.street))] : []);   // «Terazije» = «Теразије»
           const tier = r => { const ad = r.address || {}, road = normTxt(ad.road || ''), nm = normTxt(r.name || '');
-            const t = !want ? 1 : (nm === want || (!nm && road === want)) ? 0 : (road === want || nm.startsWith(want) || road.startsWith(want)) ? 1 : 2;
-            return t + (a.house && ad.house_number && normTxt(ad.house_number) !== normTxt(a.house) ? 3 : 0) + (a.house && r.name ? 0.5 : 0); };
+            if (!want) return 1;
+            let best = 3;
+            for (const w of wants) {
+              const t = nm === w || (!nm && road === w) ? 0 : nm.startsWith(w) || (!nm && road.startsWith(w)) ? 1 : road === w || road.startsWith(w) ? 2 : 3;
+              best = Math.min(best, t);
+            }
+            return best; };
+          const W = [1, 1.6, 3, 5];
+          const score = r => { const ad = r.address || {};
+            const f = !a.house ? 1 : !ad.house_number ? 1.2 : normTxt(ad.house_number) === normTxt(a.house) ? 0.35 : 8;
+            return (distKm(c, r) + 0.5) * W[tier(r)] * f; };
           if (local) {
-            j.sort((x, y) => tier(x) - tier(y) || distKm(c, x) - distKm(c, y));
-            // есть совпадения рядом — далёкие (другие страны/континенты) не показываем
-            if (j.some(r => distKm(c, r) < 60)) j = j.filter(r => distKm(c, r) < 300);
+            // есть совпадения по названию — случайные места рядом (просто «дом 2» на другой улице) не показываем,
+            // даже если совпадение далеко: «Taepperweg 2» найдётся в Кёльне, а не превратится в «Ηπείρου 2» в Афинах
+            if (j.some(r => tier(r) <= 1)) j = j.filter(r => tier(r) <= 2);
+            j.sort((x, y) => score(x) - score(y));
+            // совпадение есть рядом — одноимённые улицы в других странах не показываем
+            if (j.some(r => tier(r) <= 1 && distKm(c, r) < 60)) j = j.filter(r => distKm(c, r) < 300);
           }
           return { a, c, j, far: local && j.length && distKm(c, j[0]) > 150 };
         }
 
         const onInput = () => {
-          clearTimeout(timer); const s = q.value.trim(); if (s.length < 3) return;
+          clearTimeout(timer); const s = q.value.trim();
+          if (!s) { seq++; pl.replaceChildren(...startList); return; }
+          if (s.length < 3) return;
           timer = setTimeout(async () => {
             const my = ++seq;
             pl.innerHTML = '<div class="tr-wait"><div class="tr-spin"></div>Ищу…</div>';
@@ -374,14 +419,14 @@
               const lb = j.map(r => {
                 const l = placeLabel(r), ad = r.address || {};
                 // пользователь указал дом, а на карте его нет — честно говорим, что точка — улица
-                if (a.house && !ad.house_number) l.sub = `дом ${a.house} не найден — точка на улице · ${l.sub}`;
+                if (a.house && !ad.house_number && (r.class === 'highway' || !r.name)) l.noHouse = true;   // только у самой улицы, не у магазинов
                 if (c && !a.place) l.sub = kmText(distKm(c, { lat: +r.lat, lon: +r.lon })) + (l.sub ? ' · ' + l.sub : '');
                 return l;
               });
               const note = far ? `<div class="st-muted" style="padding:6px 4px 10px;font-size:.78rem">Рядом не нашлось — показываю другие города. Уточните город через запятую.</div>` : '';
-              pl.innerHTML = j.length ? note + j.map((r, k) => `<button class="tr-pick" type="button" data-r="${k}"><i data-lucide="map-pin"></i><span>${esc(lb[k].name)}<small>${esc(lb[k].sub)}</small></span></button>`).join('')
+              pl.innerHTML = j.length ? note + j.map((r, k) => `<button class="tr-pick" type="button" data-r="${k}"><i data-lucide="map-pin"></i><span>${esc(lb[k].name)}<small>${lb[k].noHouse ? '<span>Номер дома не найден — точка на улице</span> · ' : ''}${esc(lb[k].sub)}</small></span></button>`).join('')
                 : '<div class="st-muted" style="padding:12px 4px">Ничего не найдено. Проверьте написание или добавьте город через запятую.</div>';
-              icons(pl);
+              icons(pl); if (window.STModuleUI) STModuleUI.localize(pl);
               pl.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { const k = +b.dataset.r, r = j[k];
                 pick({ name: lb[k].name, sub: placeLabel(r).sub, lat: +r.lat, lon: +r.lon }); }));
             } catch (_) { if (my === seq) pl.innerHTML = `<div class="st-muted" style="padding:12px 4px">${navigator.onLine === false ? 'Нет интернета — поиск адресов недоступен.' : 'Поиск адресов сейчас перегружен. Подождите пару секунд и допишите или сотрите букву.'}</div>`; }
@@ -421,21 +466,53 @@
       const d = ll(S.to) || (S.to && S.to.name) || '';
       return 'https://www.google.com/maps/dir/?api=1' + (o ? '&origin=' + encodeURIComponent(o) : '') + '&destination=' + encodeURIComponent(d) + '&travelmode=' + (mode || 'transit');
     }
-    function uber() {
+    // ---------- такси: «Откуда» и «Куда» передаём в приложение, чтобы не вводить заново ----------
+    // Новый сервис = одна запись в RIDE_APPS: подпись и open(route), где route — точки с координатами и адресом.
+    const addrOf = p => p ? [p.name, p.sub].filter(Boolean).join(', ') : '';
+    const ptOf = p => p && !p.gps && p.lat != null ? { lat: +p.lat, lon: +p.lon, name: p.name || '', address: addrOf(p) } : null;
+    const route = () => ({ from: ptOf(S.from), to: ptOf(S.to) });        // from = null → «моё местоположение» в самом приложении
+    const isPhone = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const isAndroid = () => /android/i.test(navigator.userAgent);
+    const tr = t => (window.STModuleUI ? STModuleUI.translate(t) : t);
+    const enc = encodeURIComponent;
+    // Адрес «Куда» в буфер обмена — для сервисов, которые не принимают маршрут ссылкой (и для Uber на компьютере)
+    function copyTo(r) {
+      const text = r.to ? r.to.address : '';
+      if (text && navigator.clipboard) navigator.clipboard.writeText(text).then(() => ctx.toast(tr('Адрес скопирован — вставьте его в поле «Куда»'))).catch(() => {});
+    }
+    const openUrl = url => window.open(url, '_blank', 'noopener');
+    // Uber: официальная ссылка m.uber.com/ul/ — на телефоне откроет приложение с «Откуда» и «Куда»
+    // (или страницу установки). На компьютере — веб-версия m.uber.com/go с теми же точками
+    // (формат её адреса не документирован; Uber «притягивает» точку к ближайшему известному ему адресу).
+    function uberLink(r) {
       const q = ['action=setPickup'];
-      if (S.from && !S.from.gps && S.from.lat != null) q.push('pickup[latitude]=' + S.from.lat, 'pickup[longitude]=' + S.from.lon, 'pickup[nickname]=' + encodeURIComponent(S.from.name || ''));
+      if (r.from) q.push(`pickup[latitude]=${r.from.lat}`, `pickup[longitude]=${r.from.lon}`, `pickup[nickname]=${enc(r.from.name)}`, `pickup[formatted_address]=${enc(r.from.address)}`);
       else q.push('pickup=my_location');
-      if (S.to && S.to.lat != null) q.push('dropoff[latitude]=' + S.to.lat, 'dropoff[longitude]=' + S.to.lon, 'dropoff[nickname]=' + encodeURIComponent(S.to.name || ''));
+      if (r.to) q.push(`dropoff[latitude]=${r.to.lat}`, `dropoff[longitude]=${r.to.lon}`, `dropoff[nickname]=${enc(r.to.name)}`, `dropoff[formatted_address]=${enc(r.to.address)}`);
       return 'https://m.uber.com/ul/?' + q.join('&');
     }
-    function bolt() {
-      const addr = S.to ? [S.to.name, S.to.sub].filter(Boolean).join(', ') : '';
-      if (addr && navigator.clipboard) navigator.clipboard.writeText(addr).then(() => ctx.toast('Адрес «' + S.to.name + '» скопирован — вставьте его в Bolt в поле «Куда»')).catch(() => {});
-      const ua = navigator.userAgent;
-      const url = /android/i.test(ua) ? 'https://play.google.com/store/apps/details?id=ee.mtakso.client'
-        : /iphone|ipad|ipod/i.test(ua) ? 'https://apps.apple.com/app/id675033630' : 'https://bolt.eu/ru-ru/rides/';
-      window.open(url, '_blank', 'noopener');
+    function uberWeb(r) {
+      const pt = p => JSON.stringify({ addressLine1: p.name, addressLine2: p.address.slice(p.name.length).replace(/^,\s*/, ''), id: '', source: 'SEARCH', latitude: p.lat, longitude: p.lon, provider: 'uber_places' });
+      const q = [];
+      if (r.from) q.push('pickup=' + enc(pt(r.from)));          // «Моё местоположение» — Uber спросит сам
+      if (r.to) q.push('drop%5B0%5D=' + enc(pt(r.to)));
+      return 'https://m.uber.com/go/' + (r.to ? 'product-selection' : 'home') + (q.length ? '?' + q.join('&') : '');
     }
+    // Bolt не публикует ссылку с маршрутом: копируем адрес и открываем приложение
+    // (Android — само приложение или Google Play, iPhone — App Store, компьютер — сайт).
+    function boltUrl() {
+      const ua = navigator.userAgent, store = 'https://play.google.com/store/apps/details?id=ee.mtakso.client';
+      return isAndroid() ? `intent://#Intent;package=ee.mtakso.client;S.browser_fallback_url=${enc(store)};end`
+        : /iphone|ipad|ipod/i.test(ua) ? 'https://apps.apple.com/app/id675033630' : 'https://bolt.eu/';
+    }
+    const RIDE_APPS = [
+      { id: 'uber', name: 'Uber', bg: '#000', fg: '#fff',
+        sub: () => 'Откроется с маршрутом — цена в приложении',
+        open: r => openUrl(isPhone() ? uberLink(r) : uberWeb(r)) },
+      { id: 'bolt', name: 'Bolt', bg: '#34d186', fg: '#fff',
+        sub: () => 'Адрес скопируется — вставьте его в поле «Куда»',
+        open: r => { copyTo(r); openUrl(boltUrl()); } }
+    ];
 
     // ---------- карточка маршрута ----------
     function legsRow(it) {
@@ -509,7 +586,7 @@
       ctx.openScreen({
         title: ctx.title,
         render(body, screen) {
-          const ptBtn = (w, p) => `<button class="tr-pt" type="button" data-pt="${w}"><i class="tr-dot${w === 'to' ? ' to' : ''}"></i><span><small>${w === 'from' ? 'Откуда' : 'Куда'}</small>${p ? `<b>${esc(p.name)}</b>` : '<b class="ph">Выберите место</b>'}</span></button>`;
+          const ptBtn = (w, p) => `<div class="tr-ptw"><button class="tr-pt" type="button" data-pt="${w}"><i class="tr-dot${w === 'to' ? ' to' : ''}"></i><span><small>${w === 'from' ? 'Откуда' : 'Куда'}</small>${p ? `<b>${esc(p.name)}</b>` : '<b class="ph">Выберите место</b>'}</span></button>${p && !p.gps ? `<button class="tr-x" type="button" data-x="${w}" aria-label="Очистить поле" title="Очистить поле"><i data-lucide="x"></i></button>` : ''}</div>`;
           const local = () => { const d = new Date(Date.now() + 15 * 60000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
           let res = '';
           if (S.busy) res = '<div class="tr-wait"><div class="tr-spin"></div>Ищу маршруты…</div>';
@@ -534,20 +611,23 @@
             ${S.res || S.busy || S.err ? `<div class="tr-h"><i data-lucide="tram-front"></i>Общественный транспорт</div>${res}` : ''}
             ${ready ? `
               <div class="tr-h"><i data-lucide="car-taxi-front"></i>Такси</div>
-              <a class="tr-opt" href="${esc(uber())}" target="_blank" rel="noopener"><span class="tr-logo" style="background:#000;color:#fff">Uber</span><span><b>Uber</b><small>Откроется с маршрутом до «${esc(S.to.name)}» — цена в приложении</small></span><i data-lucide="external-link"></i></a>
-              <button class="tr-opt" type="button" data-a="bolt"><span class="tr-logo" style="background:#34d186;color:#fff">Bolt</span><span><b>Bolt</b><small>Адрес скопируется — вставьте его в поле «Куда»</small></span><i data-lucide="external-link"></i></button>
+              ${RIDE_APPS.map(x => `<button class="tr-opt" type="button" data-ride="${x.id}"><span class="tr-logo" style="background:${x.bg};color:${x.fg}">${esc(x.name)}</span><span><b>${esc(x.name)}</b><small>${x.sub()}</small></span><i data-lucide="external-link"></i></button>`).join('')}
               <div class="tr-h"><i data-lucide="map"></i>В других приложениях</div>
               <a class="tr-opt" href="${esc(gmaps('transit'))}" target="_blank" rel="noopener"><span class="tr-logo" style="background:#e8f0fe;color:#1a73e8"><i data-lucide="map"></i></span><span><b>Google Maps</b><small>Общественный транспорт</small></span><i data-lucide="external-link"></i></a>` : ''}
             ${S.res ? '<div class="tr-note">Расписание: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a> (открытые данные перевозчиков) · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>' : ''}`;
           icons(body);
           body.querySelectorAll('[data-pt]').forEach(b => b.addEventListener('click', () => pointSheet(b.dataset.pt, p => { S[b.dataset.pt] = p; S.res = null; S.err = ''; keep(); screen.refresh(); if (S.from && S.to) search(screen); })));
+          // × у поля: «Куда» — очистить, «Откуда» — вернуть «Моё местоположение»
+          body.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => {
+            if (b.dataset.x === 'to') S.to = null; else S.from = { gps: true, name: 'Моё местоположение' };
+            S.res = null; S.err = ''; S.gpsErr = false; keep(); screen.refresh(); }));
           body.querySelector('[data-a="swap"]').addEventListener('click', () => { const f = S.from; S.from = S.to || { gps: true, name: 'Моё местоположение' }; S.to = f && !f.gps ? f : null; S.res = null; keep(); screen.refresh(); if (S.to) search(screen); });
           body.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { S.when = b.dataset.w; if (S.when !== 'now' && !S.time) S.time = local(); screen.refresh(); }));
           body.querySelector('#tr-time')?.addEventListener('change', e => { S.time = e.target.value; });
           body.querySelector('[data-a="go"]').addEventListener('click', () => search(screen));
           body.querySelector('[data-a="retry"]')?.addEventListener('click', () => search(screen));
           body.querySelector('[data-a="pickfrom"]')?.addEventListener('click', () => pointSheet('from', p => { S.from = p; S.res = null; S.err = ''; keep(); screen.refresh(); if (S.to) search(screen); }));
-          body.querySelector('[data-a="bolt"]')?.addEventListener('click', bolt);
+          body.querySelectorAll('[data-ride]').forEach(b => b.addEventListener('click', () => { const x = RIDE_APPS.find(a => a.id === b.dataset.ride); if (x) x.open(route()); }));
           body.querySelectorAll('[data-it]').forEach(b => b.addEventListener('click', () => openDetail(S.res.list[+b.dataset.it])));
         }
       });
