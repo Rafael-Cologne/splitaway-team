@@ -375,9 +375,12 @@
             const f = !a.house ? 1 : !ad.house_number ? 1.2 : normTxt(ad.house_number) === normTxt(a.house) ? 0.35 : 8;
             return (distKm(c, r) + 0.5) * W[tier(r)] * f; };
           if (local) {
+            // есть совпадения по названию — случайные места рядом (просто «дом 2» на другой улице) не показываем,
+            // даже если совпадение далеко: «Taepperweg 2» найдётся в Кёльне, а не превратится в «Ηπείρου 2» в Афинах
+            if (j.some(r => tier(r) <= 1)) j = j.filter(r => tier(r) <= 2);
             j.sort((x, y) => score(x) - score(y));
-            // есть совпадения рядом — далёкие (другие страны/континенты) не показываем
-            if (j.some(r => distKm(c, r) < 60)) j = j.filter(r => distKm(c, r) < 300);
+            // совпадение есть рядом — одноимённые улицы в других странах не показываем
+            if (j.some(r => tier(r) <= 1 && distKm(c, r) < 60)) j = j.filter(r => distKm(c, r) < 300);
           }
           return { a, c, j, far: local && j.length && distKm(c, j[0]) > 150 };
         }
