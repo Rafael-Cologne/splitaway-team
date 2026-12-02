@@ -174,7 +174,7 @@
 
   // Поиск адресов: публичный Nominatim иногда отвечает отказом (лимит 1 запрос/с) — одна повторная попытка
   async function geoSearch(q, extra) {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=10&addressdetails=1&accept-language=ru${extra || ''}&q=${encodeURIComponent(q)}`;
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=10&addressdetails=1&accept-language=xx${extra || ''}&q=${encodeURIComponent(q)}`;
     try { return await getJSON(url, 10000); }
     catch (_) { await new Promise(r => setTimeout(r, 1300)); return await getJSON(url, 12000); }
   }
@@ -189,9 +189,12 @@
     try {
       const j = await getJSON(`https://photon.komoot.io/reverse?lat=${c.lat.toFixed(4)}&lon=${c.lon.toFixed(4)}&lang=default`, 6000);
       const p = (j.features && j.features[0] && j.features[0].properties) || {};
-      return (cityCache[k] = p.city || p.town || p.village || p.county || '');
-    } catch (_) { return ''; }
+      return (cityCache[k] = { city: p.city || p.town || p.village || p.county || '', cc: String(p.countrycode || '').toLowerCase() });
+    } catch (_) { return { city: '', cc: '' }; }
   }
+  // Сербия: улицы на карте записаны кириллицей, а люди часто пишут латиницей («Knez Mihailova» → «Кнез Михаилова»)
+  const SR = { lj:'љ', nj:'њ', 'dž':'џ', a:'а', b:'б', c:'ц', 'č':'ч', 'ć':'ћ', d:'д', 'đ':'ђ', dj:'ђ', e:'е', f:'ф', g:'г', h:'х', i:'и', j:'ј', k:'к', l:'л', m:'м', n:'н', o:'о', p:'п', r:'р', s:'с', 'š':'ш', t:'т', u:'у', v:'в', z:'з', 'ž':'ж' };
+  const toSerbianCyr = t => String(t).replace(/lj|nj|dž|dj|[a-zčćđšž]/gi, m => { const c = SR[m.toLowerCase()]; return !c ? m : m[0] === m[0].toUpperCase() ? c[0].toUpperCase() + c.slice(1) : c; });
   // Photon (komoot, бесплатно, без ключа): ищет по началу слова и поднимает ближайшее к точке
   async function photon(q, near) {
     const j = await getJSON(`https://photon.komoot.io/api/?limit=8&lang=default&q=${encodeURIComponent(q)}${near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : ''}`, 8000);
@@ -208,16 +211,18 @@
     const h = Math.sin(dLa / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLo / 2) ** 2;
     return 2 * R * Math.asin(Math.sqrt(h));
   }
-  const kmText = d => d < 1 ? Math.round(d * 1000 / 10) * 10 + ' м' : (d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)) + ' км';
+  // расстояние: «км/м» по-русски, «km/m» на остальных языках
+  const kmText = d => { const ru = (typeof getLang === 'function' ? getLang() : 'ru') === 'ru', dot = typeof getLang === 'function' && getLang() === 'en';
+    return d < 1 ? Math.round(d * 100) * 10 + (ru ? ' м' : ' m') : (d < 10 ? d.toFixed(1).replace('.', dot ? '.' : ',') : Math.round(d)) + (ru ? ' км' : ' km'); };
 
   // ---------- разбор строки «улица + номер дома» ----------
   // Номер дома — только число в КОНЦЕ, после названия улицы: «Taepperweg 2», «Hauptstr. 12a», «ул. Ленина, д. 5к1», «Тверская 7/2».
   // Числа внутри названия не трогаем: «улица 30 Октября», «8 Марта», «1-я Тверская», «Avenida 9 de Julio».
   // В англо- и франкоязычных адресах номер стоит перед улицей: «10 Downing Street», «5 Rue de Rivoli».
-  const HOUSE = String.raw`\d{1,4}(?:\s?[a-zа-яё])?(?:\s?[\/-]\s?\d{1,4}[a-zа-яё]?)?(?:\s?(?:к|корп\.?|стр\.?)\s?\d{1,3})?`;
+  const HOUSE = String.raw`\d{1,4}(?:\s?[a-zа-яёα-ω])?(?:\s?[\/-]\s?\d{1,4}[a-zа-яёα-ω]?)?(?:\s?(?:к|корп\.?|стр\.?)\s?\d{1,3})?`;
   const HOUSE_PREFIX = String.raw`(?:д\.|дом|nr\.?|no\.?|№|n°|hausnr\.?)?\s*`;
-  const RE_HOUSE_ONLY = new RegExp('^' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'i');
-  const RE_HOUSE_END = new RegExp('^(.*[a-zа-яёß.].*?)[\\s,]+' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'i');
+  const RE_HOUSE_ONLY = new RegExp('^' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'iu');
+  const RE_HOUSE_END = new RegExp('^(.*[\\p{L}.].*?)[\\s,]+' + HOUSE_PREFIX + '(' + HOUSE + ')$', 'iu');   // любой алфавит: латиница, кириллица, греческий
   const RE_HOUSE_START = /^(\d{1,5}[a-z]?)\s+(.*\b(?:street|st|road|rd|avenue|ave|boulevard|blvd|lane|ln|drive|dr|way|place|pl|court|ct|terrace|crescent|close|row|rue|bd|chemin|allée|allee|impasse|quai|cours|square)\b.*)$/i;
   // номер — часть названия дороги, а не дом: «Route 66», «Highway 1», «Linie 9»
   const ROAD_NUM = /(?:^|\s)(?:route|highway|hwy|interstate|linie|line|autobahn|bundesstraße|bundesstrasse|трасса|шоссе\s+[мр]-?)$/i;
@@ -232,7 +237,7 @@
         if (m) { street = m[2]; house = m[1]; numFirst = true; continue; }
         m = p.match(RE_HOUSE_END);
         if (m && !ROAD_NUM.test(m[1].trim())) { street = m[1].trim(); house = m[2]; continue; }
-        if (/[a-zа-яёß]/i.test(p) && !RE_HOUSE_ONLY.test(p)) { street = p; continue; }
+        if (/\p{L}/u.test(p) && !RE_HOUSE_ONLY.test(p)) { street = p; continue; }
       }
       place.push(p);                                                                                    // город / посёлок после запятой
     }
@@ -298,11 +303,12 @@
       try { const l = JSON.parse(localStorage.getItem(LAST_POS) || 'null'); if (l && Date.now() - l.t < 6 * 3600e3) return { lat: l.lat, lon: l.lon, kind: 'last' }; } catch (_) {}
       return destCenter();
     }
-    const centerHint = c => !c ? 'Не знаю, где вы, — ищу везде. Добавьте город через запятую: «Taepperweg 2, Köln».'
-      : c.kind === 'me' ? 'Сначала ищу рядом с вами. Другой город — через запятую: «Taepperweg 2, Köln».'
-      : c.kind === 'last' ? 'Сначала ищу рядом с вашим последним местом. Другой город — через запятую.'
-      : c.kind === 'from' ? `Сначала ищу рядом с «${c.label}». Другой город — через запятую.`
-      : `Местоположение недоступно — сначала ищу в месте поездки «${c.label}». Другой город — через запятую: «Taepperweg 2, Köln».`;
+    // подсказка — готовыми фразами (их переводит словарь модулей), название места не переводим
+    const centerHint = c => !c ? '<span>Не знаю, где вы, — ищу везде. Добавьте город через запятую.</span>'
+      : c.kind === 'me' ? '<span>Сначала ищу рядом с вами. Другой город — через запятую.</span>'
+      : c.kind === 'last' ? '<span>Сначала ищу рядом с вашим последним местом. Другой город — через запятую.</span>'
+      : c.kind === 'from' ? '<span>Сначала ищу рядом с точкой «Откуда». Другой город — через запятую.</span>'
+      : '<span>Местоположение недоступно — сначала ищу в месте поездки:</span> <b translate="no">' + esc(c.label) + '</b>. <span>Другой город — через запятую.</span>';
 
     function pointSheet(which, done) {
       let saved = []; try { saved = JSON.parse(localStorage.getItem('st_mod_guide_' + trip.id + '_saved') || '[]'); } catch (_) {}
@@ -319,26 +325,30 @@
         root.querySelector('[data-a="gps"]').addEventListener('click', () => pick({ gps: true, name: 'Моё местоположение' }));
         root.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { const p = saved[+b.dataset.s]; pick({ name: p.name, lat: +p.lat, lon: +p.lon, sub: 'Из «Гида»' }); }));
         const q = root.querySelector('#tr-q'), pl = root.querySelector('#tr-pl'), hint = root.querySelector('#tr-hint'); let timer = null, seq = 0;
-        let center; const centerP = searchCenter(which).then(c => { center = c || null; hint.textContent = centerHint(center); return center; });
+        let center; const centerP = searchCenter(which).then(c => { center = c || null; hint.innerHTML = centerHint(center); if (window.STModuleUI) STModuleUI.localize(hint); return center; });
 
         async function find(text, alive) {
           const a = parseAddr(text), c = await centerP;
           const line = a.house ? (a.numFirst ? a.house + ' ' + a.street : a.street + ' ' + a.house) : a.street;
           const local = c && !a.place;           // город не указан — ищем рядом с пользователем
           // Photon — умеет «ближе к точке» и поиск по началу слова; Nominatim — понимает кириллицу и опечатки.
-          const city = local ? await cityOf(c) : '';
-          const [ph, ph2, nm] = await Promise.all([
+          const where = local ? await cityOf(c) : { city: '', cc: '' }, city = where.city;
+          const srLatin = where.cc === 'rs' && /[a-z]/i.test(line) && !/[а-яё]/i.test(line);
+          const nmP = geoSearch(a.place ? text : line, local ? `&viewbox=${c.lon - 0.5},${c.lat + 0.3},${c.lon + 0.5},${c.lat - 0.3}` : '').catch(() => null);
+          const [ph, ph2, ph3] = await Promise.all([
             photon(a.place ? text : line, local ? c : null).catch(() => []),
             // недописанное слово + город: «Vogelsber» сам по себе находит только «Vogelsberg», а с «Köln» — «Vogelsbergstraße»
             city && !normTxt(line).includes(normTxt(city)) ? photon(line + ' ' + city, c).catch(() => []) : Promise.resolve([]),
-            geoSearch(a.place ? text : line, local ? `&viewbox=${c.lon - 0.5},${c.lat + 0.3},${c.lon + 0.5},${c.lat - 0.3}` : '').catch(() => null)
+            srLatin ? photon(toSerbianCyr(line), c).catch(() => []) : Promise.resolve([])
           ]);
+          // Photon ответил — Nominatim ждём не дольше 2,5 с (он медленнее и с лимитом запросов)
+          const nm = await (ph.length || ph2.length || ph3.length ? Promise.race([nmP, pause(2500).then(() => [])]) : nmP);
           if (!alive()) return { a, c, j: [] };
           if (!ph.length && nm === null) throw new Error('offline');
           // город указан — Nominatim точнее понимает «улица, город»; иначе сначала Photon (ближе к пользователю)
-          let j = a.place ? (nm || []).concat(ph) : ph2.concat(ph, nm || []);
+          let j = a.place ? (nm || []).concat(ph) : ph2.concat(ph3, ph, nm || []);
           // дом рядом не найден — добавляем саму улицу рядом (например, «Aachener Str 100» в Кёльне)
-          if (a.house && local && alive() && !j.some(r => r.address && r.address.house_number && normTxt(r.address.road) === normTxt(a.street) && distKm(c, r) < 20)) {
+          if (a.house && local && alive() && !j.some(r => r.address && r.address.house_number && normTxt(r.address.road).startsWith(normTxt(a.street)) && distKm(c, r) < 20)) {
             const st = await photon(a.street, c).catch(() => []);
             j = j.concat(st.filter(r => r.class === 'highway' && distKm(c, r) < 20));
           }
@@ -348,11 +358,24 @@
             if (streets.length) j = streets;
           }
           const want = normTxt(a.street);
+          // Порядок: ближе — выше, но с поправкой на точность совпадения.
+          // 0 — название совпало целиком, 1 — название начинается с введённого, 2 — заведение на этой улице, 3 — остальное.
+          // Указан дом: точный номер ×0,35 (выше улицы без номера), чужой номер ×8, улица без номера ×1,2.
+          const wants = [want].concat(srLatin ? [normTxt(toSerbianCyr(a.street))] : []);   // «Terazije» = «Теразије»
           const tier = r => { const ad = r.address || {}, road = normTxt(ad.road || ''), nm = normTxt(r.name || '');
-            const t = !want ? 1 : (nm === want || (!nm && road === want)) ? 0 : (road === want || nm.startsWith(want) || road.startsWith(want)) ? 1 : 2;
-            return t + (a.house && ad.house_number && normTxt(ad.house_number) !== normTxt(a.house) ? 3 : 0) + (a.house && r.name ? 0.5 : 0); };
+            if (!want) return 1;
+            let best = 3;
+            for (const w of wants) {
+              const t = nm === w || (!nm && road === w) ? 0 : nm.startsWith(w) || (!nm && road.startsWith(w)) ? 1 : road === w || road.startsWith(w) ? 2 : 3;
+              best = Math.min(best, t);
+            }
+            return best; };
+          const W = [1, 1.6, 3, 5];
+          const score = r => { const ad = r.address || {};
+            const f = !a.house ? 1 : !ad.house_number ? 1.2 : normTxt(ad.house_number) === normTxt(a.house) ? 0.35 : 8;
+            return (distKm(c, r) + 0.5) * W[tier(r)] * f; };
           if (local) {
-            j.sort((x, y) => tier(x) - tier(y) || distKm(c, x) - distKm(c, y));
+            j.sort((x, y) => score(x) - score(y));
             // есть совпадения рядом — далёкие (другие страны/континенты) не показываем
             if (j.some(r => distKm(c, r) < 60)) j = j.filter(r => distKm(c, r) < 300);
           }
@@ -374,14 +397,14 @@
               const lb = j.map(r => {
                 const l = placeLabel(r), ad = r.address || {};
                 // пользователь указал дом, а на карте его нет — честно говорим, что точка — улица
-                if (a.house && !ad.house_number) l.sub = `дом ${a.house} не найден — точка на улице · ${l.sub}`;
+                if (a.house && !ad.house_number && (r.class === 'highway' || !r.name)) l.noHouse = true;   // только у самой улицы, не у магазинов
                 if (c && !a.place) l.sub = kmText(distKm(c, { lat: +r.lat, lon: +r.lon })) + (l.sub ? ' · ' + l.sub : '');
                 return l;
               });
               const note = far ? `<div class="st-muted" style="padding:6px 4px 10px;font-size:.78rem">Рядом не нашлось — показываю другие города. Уточните город через запятую.</div>` : '';
-              pl.innerHTML = j.length ? note + j.map((r, k) => `<button class="tr-pick" type="button" data-r="${k}"><i data-lucide="map-pin"></i><span>${esc(lb[k].name)}<small>${esc(lb[k].sub)}</small></span></button>`).join('')
+              pl.innerHTML = j.length ? note + j.map((r, k) => `<button class="tr-pick" type="button" data-r="${k}"><i data-lucide="map-pin"></i><span>${esc(lb[k].name)}<small>${lb[k].noHouse ? '<span>Номер дома не найден — точка на улице</span> · ' : ''}${esc(lb[k].sub)}</small></span></button>`).join('')
                 : '<div class="st-muted" style="padding:12px 4px">Ничего не найдено. Проверьте написание или добавьте город через запятую.</div>';
-              icons(pl);
+              icons(pl); if (window.STModuleUI) STModuleUI.localize(pl);
               pl.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { const k = +b.dataset.r, r = j[k];
                 pick({ name: lb[k].name, sub: placeLabel(r).sub, lat: +r.lat, lon: +r.lon }); }));
             } catch (_) { if (my === seq) pl.innerHTML = `<div class="st-muted" style="padding:12px 4px">${navigator.onLine === false ? 'Нет интернета — поиск адресов недоступен.' : 'Поиск адресов сейчас перегружен. Подождите пару секунд и допишите или сотрите букву.'}</div>`; }
