@@ -18,18 +18,18 @@
 
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const CAL_KEYS = ['trip','mine','all','calendar','more','prevMonth','nextMonth','addEvent','tripDates','today','deletePast','noPast','confirmPast','start','end','save','clearDates','bothDates','endBeforeStart','tripTooLong','setTripDates','event','booking','note','weatherDay','rain','noEvents','member','members','flight','stay','transport','arrival','food','ticket','other','allDay','hideMine','showAgain','datesByAdmin','datesSaveFail','datesLocalOnly'];
+  const CAL_KEYS = ['trip','mine','all','calendar','more','prevMonth','nextMonth','addEvent','tripDates','today','deletePast','noPast','confirmPast','start','end','save','clearDates','bothDates','endBeforeStart','tripTooLong','setTripDates','event','booking','note','weatherDay','rain','noEvents','member','members','flight','stay','transport','arrival','food','ticket','other','allDay','hideMine','showAgain','datesByAdmin','datesSaveFail','datesLocalOnly','upcoming','noUpcoming','edit','openMap','openBooking'];
   const CAL_TEXT = {
-    ru:'Поездка|Мои|Все|Календарь|Ещё|Предыдущий месяц|Следующий месяц|Добавить событие|Даты поездки|Перейти к сегодня|Удалить прошедшие события|Прошедших событий нет|Удалить все прошедшие события?|Начало|Конец|Сохранить|Убрать даты|Укажите обе даты|Конец не может быть раньше начала|Поездка длиннее 90 дней — проверьте даты|Укажите даты поездки|Событие|Бронь|Заметка|Погода на этот день|дождь|В этот день событий нет. Нажмите «+», чтобы добавить.|участник|участников|Перелёт|Проживание|Транспорт|Прилёт|Еда|Билеты|Другое|весь день|Убрать из моего календаря|Показать даты поездки в моём календаре|Даты поездки задаёт организатор в настройках поездки|Не удалось сохранить даты — проверьте интернет|Даты сохранены только на этом устройстве — база ещё не обновлена',
-    en:'Trip|Mine|All|Calendar|More|Previous month|Next month|Add event|Trip dates|Go to today|Delete past events|No past events|Delete all past events?|Start|End|Save|Remove dates|Enter both dates|End cannot be before start|Trip exceeds 90 days — check the dates|Set trip dates|Event|Booking|Note|Weather for this day|rain|No events on this day. Tap “+” to add one.|member|members|Flight|Stay|Transport|Arrival|Food|Tickets|Other|all day|Remove from my calendar|Show trip dates in my calendar|The organiser sets the trip dates in the trip settings|Couldn’t save the dates — check your connection|Dates saved on this device only — the database isn’t updated yet',
-    de:'Reise|Meine|Alle|Kalender|Mehr|Vorheriger Monat|Nächster Monat|Ereignis hinzufügen|Reisedaten|Zu heute springen|Vergangene Ereignisse löschen|Keine vergangenen Ereignisse|Alle vergangenen Ereignisse löschen?|Beginn|Ende|Speichern|Daten entfernen|Beide Daten eingeben|Das Ende darf nicht vor dem Beginn liegen|Reise länger als 90 Tage — Daten prüfen|Reisedaten eingeben|Ereignis|Buchung|Notiz|Wetter für diesen Tag|Regen|Keine Ereignisse an diesem Tag. Tippe auf „+“, um eines hinzuzufügen.|Teilnehmer|Teilnehmer|Flug|Unterkunft|Transport|Ankunft|Essen|Tickets|Sonstiges|ganztägig|Aus meinem Kalender entfernen|Reisedaten in meinem Kalender anzeigen|Die Reisedaten legt der Organisator in den Reiseeinstellungen fest|Daten konnten nicht gespeichert werden – Internetverbindung prüfen|Daten nur auf diesem Gerät gespeichert – die Datenbank ist noch nicht aktualisiert',
-    fr:'Voyage|Mes événements|Tout|Calendrier|Plus|Mois précédent|Mois suivant|Ajouter un événement|Dates du voyage|Aller à aujourd’hui|Supprimer les événements passés|Aucun événement passé|Supprimer tous les événements passés ?|Début|Fin|Enregistrer|Supprimer les dates|Saisissez les deux dates|La fin ne peut pas précéder le début|Le voyage dépasse 90 jours — vérifiez les dates|Définir les dates du voyage|Événement|Réservation|Note|Météo de ce jour|pluie|Aucun événement ce jour. Touchez « + » pour en ajouter un.|participant|participants|Vol|Hébergement|Transport|Arrivée|Repas|Billets|Autre|toute la journée|Retirer de mon calendrier|Afficher les dates du voyage dans mon calendrier|L’organisateur fixe les dates dans les paramètres du voyage|Impossible d’enregistrer les dates — vérifiez la connexion|Dates enregistrées sur cet appareil uniquement — la base n’est pas encore à jour',
-    it:'Viaggio|Miei|Tutti|Calendario|Altro|Mese precedente|Mese successivo|Aggiungi evento|Date del viaggio|Vai a oggi|Elimina eventi passati|Nessun evento passato|Eliminare tutti gli eventi passati?|Inizio|Fine|Salva|Rimuovi le date|Inserisci entrambe le date|La fine non può precedere l’inizio|Il viaggio supera 90 giorni — controlla le date|Imposta le date del viaggio|Evento|Prenotazione|Nota|Meteo di questo giorno|pioggia|Nessun evento in questo giorno. Tocca «+» per aggiungerne uno.|partecipante|partecipanti|Volo|Soggiorno|Trasporto|Arrivo|Cibo|Biglietti|Altro|tutto il giorno|Rimuovi dal mio calendario|Mostra le date del viaggio nel mio calendario|Le date del viaggio le imposta l’organizzatore nelle impostazioni del viaggio|Impossibile salvare le date: controlla la connessione|Date salvate solo su questo dispositivo: il database non è ancora aggiornato',
-    es:'Viaje|Míos|Todos|Calendario|Más|Mes anterior|Mes siguiente|Añadir evento|Fechas del viaje|Ir a hoy|Eliminar eventos pasados|No hay eventos pasados|¿Eliminar todos los eventos pasados?|Inicio|Fin|Guardar|Quitar fechas|Indica ambas fechas|El fin no puede ser anterior al inicio|El viaje supera 90 días: revisa las fechas|Indica las fechas del viaje|Evento|Reserva|Nota|Tiempo para este día|lluvia|No hay eventos este día. Toca «+» para añadir uno.|participante|participantes|Vuelo|Alojamiento|Transporte|Llegada|Comida|Entradas|Otro|todo el día|Quitar de mi calendario|Mostrar las fechas del viaje en mi calendario|El organizador fija las fechas en los ajustes del viaje|No se pudieron guardar las fechas: revisa la conexión|Fechas guardadas solo en este dispositivo: la base de datos aún no está actualizada',
-    pt:'Viagem|Meus|Todos|Calendário|Mais|Mês anterior|Mês seguinte|Adicionar evento|Datas da viagem|Ir para hoje|Eliminar eventos passados|Sem eventos passados|Eliminar todos os eventos passados?|Início|Fim|Guardar|Remover datas|Indique ambas as datas|O fim não pode ser anterior ao início|A viagem ultrapassa 90 dias — verifique as datas|Indique as datas da viagem|Evento|Reserva|Nota|Meteorologia para este dia|chuva|Sem eventos neste dia. Toque em «+» para adicionar.|participante|participantes|Voo|Alojamento|Transporte|Chegada|Comida|Bilhetes|Outro|o dia todo|Remover do meu calendário|Mostrar as datas da viagem no meu calendário|O organizador define as datas nas definições da viagem|Não foi possível guardar as datas — verifique a ligação|Datas guardadas só neste dispositivo — a base de dados ainda não foi atualizada',
-    pl:'Podróż|Moje|Wszystkie|Kalendarz|Więcej|Poprzedni miesiąc|Następny miesiąc|Dodaj wydarzenie|Daty podróży|Przejdź do dziś|Usuń minione wydarzenia|Brak minionych wydarzeń|Usunąć wszystkie minione wydarzenia?|Początek|Koniec|Zapisz|Usuń daty|Podaj obie daty|Koniec nie może być przed początkiem|Podróż trwa ponad 90 dni — sprawdź daty|Ustaw daty podróży|Wydarzenie|Rezerwacja|Notatka|Pogoda na ten dzień|deszcz|Brak wydarzeń w tym dniu. Dotknij „+”, aby dodać.|uczestnik|uczestnicy|Lot|Nocleg|Transport|Przylot|Jedzenie|Bilety|Inne|cały dzień|Usuń z mojego kalendarza|Pokaż daty podróży w moim kalendarzu|Daty podróży ustala organizator w ustawieniach podróży|Nie udało się zapisać dat — sprawdź połączenie|Daty zapisane tylko na tym urządzeniu — baza nie jest jeszcze zaktualizowana',
-    el:'Ταξίδι|Δικά μου|Όλα|Ημερολόγιο|Περισσότερα|Προηγούμενος μήνας|Επόμενος μήνας|Προσθήκη συμβάντος|Ημερομηνίες ταξιδιού|Μετάβαση στο σήμερα|Διαγραφή παλιών συμβάντων|Δεν υπάρχουν παλιά συμβάντα|Διαγραφή όλων των παλιών συμβάντων;|Έναρξη|Λήξη|Αποθήκευση|Αφαίρεση ημερομηνιών|Εισαγάγετε και τις δύο ημερομηνίες|Η λήξη δεν μπορεί να προηγείται της έναρξης|Το ταξίδι υπερβαίνει τις 90 ημέρες — ελέγξτε τις ημερομηνίες|Ορίστε ημερομηνίες ταξιδιού|Συμβάν|Κράτηση|Σημείωση|Καιρός για αυτή την ημέρα|βροχή|Δεν υπάρχουν συμβάντα σήμερα. Πατήστε «+» για προσθήκη.|συμμετέχων|συμμετέχοντες|Πτήση|Διαμονή|Μεταφορά|Άφιξη|Φαγητό|Εισιτήρια|Άλλο|όλη μέρα|Αφαίρεση από το ημερολόγιό μου|Εμφάνιση ημερομηνιών ταξιδιού στο ημερολόγιό μου|Τις ημερομηνίες ορίζει ο διοργανωτής στις ρυθμίσεις του ταξιδιού|Δεν ήταν δυνατή η αποθήκευση — ελέγξτε τη σύνδεση|Οι ημερομηνίες αποθηκεύτηκαν μόνο σε αυτή τη συσκευή — η βάση δεν έχει ενημερωθεί ακόμη',
-    tr:'Gezi|Benim|Tümü|Takvim|Diğer|Önceki ay|Sonraki ay|Etkinlik ekle|Gezi tarihleri|Bugüne git|Geçmiş etkinlikleri sil|Geçmiş etkinlik yok|Tüm geçmiş etkinlikler silinsin mi?|Başlangıç|Bitiş|Kaydet|Tarihleri kaldır|Her iki tarihi de girin|Bitiş başlangıçtan önce olamaz|Gezi 90 günü aşıyor — tarihleri kontrol edin|Gezi tarihlerini belirleyin|Etkinlik|Rezervasyon|Not|Bu günün hava durumu|yağmur|Bu gün etkinlik yok. Eklemek için «+»ya dokunun.|katılımcı|katılımcı|Uçuş|Konaklama|Ulaşım|Varış|Yemek|Biletler|Diğer|tüm gün|Takvimimden kaldır|Gezi tarihlerini takvimimde göster|Gezi tarihlerini organizatör gezi ayarlarından belirler|Tarihler kaydedilemedi — bağlantınızı kontrol edin|Tarihler yalnızca bu cihaza kaydedildi — veritabanı henüz güncellenmedi'
+    ru:'Поездка|Мои|Все|Календарь|Ещё|Предыдущий месяц|Следующий месяц|Добавить событие|Даты поездки|Перейти к сегодня|Удалить прошедшие события|Прошедших событий нет|Удалить все прошедшие события?|Начало|Конец|Сохранить|Убрать даты|Укажите обе даты|Конец не может быть раньше начала|Поездка длиннее 90 дней — проверьте даты|Укажите даты поездки|Событие|Бронь|Заметка|Погода на этот день|дождь|В этот день событий нет. Нажмите «+», чтобы добавить.|участник|участников|Перелёт|Проживание|Транспорт|Прилёт|Еда|Билеты|Другое|весь день|Убрать из моего календаря|Показать даты поездки в моём календаре|Даты поездки задаёт организатор в настройках поездки|Не удалось сохранить даты — проверьте интернет|Даты сохранены только на этом устройстве — база ещё не обновлена|Ближайшие события|Ближайших событий нет|Изменить|Открыть на карте|Открыть в «Бронированиях»',
+    en:'Trip|Mine|All|Calendar|More|Previous month|Next month|Add event|Trip dates|Go to today|Delete past events|No past events|Delete all past events?|Start|End|Save|Remove dates|Enter both dates|End cannot be before start|Trip exceeds 90 days — check the dates|Set trip dates|Event|Booking|Note|Weather for this day|rain|No events on this day. Tap “+” to add one.|member|members|Flight|Stay|Transport|Arrival|Food|Tickets|Other|all day|Remove from my calendar|Show trip dates in my calendar|The organiser sets the trip dates in the trip settings|Couldn’t save the dates — check your connection|Dates saved on this device only — the database isn’t updated yet|Upcoming events|No upcoming events|Edit|Open on map|Open in “Bookings”',
+    de:'Reise|Meine|Alle|Kalender|Mehr|Vorheriger Monat|Nächster Monat|Ereignis hinzufügen|Reisedaten|Zu heute springen|Vergangene Ereignisse löschen|Keine vergangenen Ereignisse|Alle vergangenen Ereignisse löschen?|Beginn|Ende|Speichern|Daten entfernen|Beide Daten eingeben|Das Ende darf nicht vor dem Beginn liegen|Reise länger als 90 Tage — Daten prüfen|Reisedaten eingeben|Ereignis|Buchung|Notiz|Wetter für diesen Tag|Regen|Keine Ereignisse an diesem Tag. Tippe auf „+“, um eines hinzuzufügen.|Teilnehmer|Teilnehmer|Flug|Unterkunft|Transport|Ankunft|Essen|Tickets|Sonstiges|ganztägig|Aus meinem Kalender entfernen|Reisedaten in meinem Kalender anzeigen|Die Reisedaten legt der Organisator in den Reiseeinstellungen fest|Daten konnten nicht gespeichert werden – Internetverbindung prüfen|Daten nur auf diesem Gerät gespeichert – die Datenbank ist noch nicht aktualisiert|Nächste Ereignisse|Keine anstehenden Ereignisse|Bearbeiten|Auf der Karte öffnen|In „Buchungen“ öffnen',
+    fr:'Voyage|Mes événements|Tout|Calendrier|Plus|Mois précédent|Mois suivant|Ajouter un événement|Dates du voyage|Aller à aujourd’hui|Supprimer les événements passés|Aucun événement passé|Supprimer tous les événements passés ?|Début|Fin|Enregistrer|Supprimer les dates|Saisissez les deux dates|La fin ne peut pas précéder le début|Le voyage dépasse 90 jours — vérifiez les dates|Définir les dates du voyage|Événement|Réservation|Note|Météo de ce jour|pluie|Aucun événement ce jour. Touchez « + » pour en ajouter un.|participant|participants|Vol|Hébergement|Transport|Arrivée|Repas|Billets|Autre|toute la journée|Retirer de mon calendrier|Afficher les dates du voyage dans mon calendrier|L’organisateur fixe les dates dans les paramètres du voyage|Impossible d’enregistrer les dates — vérifiez la connexion|Dates enregistrées sur cet appareil uniquement — la base n’est pas encore à jour|Prochains événements|Aucun événement à venir|Modifier|Ouvrir sur la carte|Ouvrir dans « Réservations »',
+    it:'Viaggio|Miei|Tutti|Calendario|Altro|Mese precedente|Mese successivo|Aggiungi evento|Date del viaggio|Vai a oggi|Elimina eventi passati|Nessun evento passato|Eliminare tutti gli eventi passati?|Inizio|Fine|Salva|Rimuovi le date|Inserisci entrambe le date|La fine non può precedere l’inizio|Il viaggio supera 90 giorni — controlla le date|Imposta le date del viaggio|Evento|Prenotazione|Nota|Meteo di questo giorno|pioggia|Nessun evento in questo giorno. Tocca «+» per aggiungerne uno.|partecipante|partecipanti|Volo|Soggiorno|Trasporto|Arrivo|Cibo|Biglietti|Altro|tutto il giorno|Rimuovi dal mio calendario|Mostra le date del viaggio nel mio calendario|Le date del viaggio le imposta l’organizzatore nelle impostazioni del viaggio|Impossibile salvare le date: controlla la connessione|Date salvate solo su questo dispositivo: il database non è ancora aggiornato|Prossimi eventi|Nessun evento in programma|Modifica|Apri sulla mappa|Apri in «Prenotazioni»',
+    es:'Viaje|Míos|Todos|Calendario|Más|Mes anterior|Mes siguiente|Añadir evento|Fechas del viaje|Ir a hoy|Eliminar eventos pasados|No hay eventos pasados|¿Eliminar todos los eventos pasados?|Inicio|Fin|Guardar|Quitar fechas|Indica ambas fechas|El fin no puede ser anterior al inicio|El viaje supera 90 días: revisa las fechas|Indica las fechas del viaje|Evento|Reserva|Nota|Tiempo para este día|lluvia|No hay eventos este día. Toca «+» para añadir uno.|participante|participantes|Vuelo|Alojamiento|Transporte|Llegada|Comida|Entradas|Otro|todo el día|Quitar de mi calendario|Mostrar las fechas del viaje en mi calendario|El organizador fija las fechas en los ajustes del viaje|No se pudieron guardar las fechas: revisa la conexión|Fechas guardadas solo en este dispositivo: la base de datos aún no está actualizada|Próximos eventos|No hay próximos eventos|Editar|Abrir en el mapa|Abrir en «Reservas»',
+    pt:'Viagem|Meus|Todos|Calendário|Mais|Mês anterior|Mês seguinte|Adicionar evento|Datas da viagem|Ir para hoje|Eliminar eventos passados|Sem eventos passados|Eliminar todos os eventos passados?|Início|Fim|Guardar|Remover datas|Indique ambas as datas|O fim não pode ser anterior ao início|A viagem ultrapassa 90 dias — verifique as datas|Indique as datas da viagem|Evento|Reserva|Nota|Meteorologia para este dia|chuva|Sem eventos neste dia. Toque em «+» para adicionar.|participante|participantes|Voo|Alojamento|Transporte|Chegada|Comida|Bilhetes|Outro|o dia todo|Remover do meu calendário|Mostrar as datas da viagem no meu calendário|O organizador define as datas nas definições da viagem|Não foi possível guardar as datas — verifique a ligação|Datas guardadas só neste dispositivo — a base de dados ainda não foi atualizada|Próximos eventos|Sem eventos próximos|Editar|Abrir no mapa|Abrir em «Reservas»',
+    pl:'Podróż|Moje|Wszystkie|Kalendarz|Więcej|Poprzedni miesiąc|Następny miesiąc|Dodaj wydarzenie|Daty podróży|Przejdź do dziś|Usuń minione wydarzenia|Brak minionych wydarzeń|Usunąć wszystkie minione wydarzenia?|Początek|Koniec|Zapisz|Usuń daty|Podaj obie daty|Koniec nie może być przed początkiem|Podróż trwa ponad 90 dni — sprawdź daty|Ustaw daty podróży|Wydarzenie|Rezerwacja|Notatka|Pogoda na ten dzień|deszcz|Brak wydarzeń w tym dniu. Dotknij „+”, aby dodać.|uczestnik|uczestnicy|Lot|Nocleg|Transport|Przylot|Jedzenie|Bilety|Inne|cały dzień|Usuń z mojego kalendarza|Pokaż daty podróży w moim kalendarzu|Daty podróży ustala organizator w ustawieniach podróży|Nie udało się zapisać dat — sprawdź połączenie|Daty zapisane tylko na tym urządzeniu — baza nie jest jeszcze zaktualizowana|Najbliższe wydarzenia|Brak nadchodzących wydarzeń|Edytuj|Otwórz na mapie|Otwórz w „Rezerwacjach”',
+    el:'Ταξίδι|Δικά μου|Όλα|Ημερολόγιο|Περισσότερα|Προηγούμενος μήνας|Επόμενος μήνας|Προσθήκη συμβάντος|Ημερομηνίες ταξιδιού|Μετάβαση στο σήμερα|Διαγραφή παλιών συμβάντων|Δεν υπάρχουν παλιά συμβάντα|Διαγραφή όλων των παλιών συμβάντων;|Έναρξη|Λήξη|Αποθήκευση|Αφαίρεση ημερομηνιών|Εισαγάγετε και τις δύο ημερομηνίες|Η λήξη δεν μπορεί να προηγείται της έναρξης|Το ταξίδι υπερβαίνει τις 90 ημέρες — ελέγξτε τις ημερομηνίες|Ορίστε ημερομηνίες ταξιδιού|Συμβάν|Κράτηση|Σημείωση|Καιρός για αυτή την ημέρα|βροχή|Δεν υπάρχουν συμβάντα σήμερα. Πατήστε «+» για προσθήκη.|συμμετέχων|συμμετέχοντες|Πτήση|Διαμονή|Μεταφορά|Άφιξη|Φαγητό|Εισιτήρια|Άλλο|όλη μέρα|Αφαίρεση από το ημερολόγιό μου|Εμφάνιση ημερομηνιών ταξιδιού στο ημερολόγιό μου|Τις ημερομηνίες ορίζει ο διοργανωτής στις ρυθμίσεις του ταξιδιού|Δεν ήταν δυνατή η αποθήκευση — ελέγξτε τη σύνδεση|Οι ημερομηνίες αποθηκεύτηκαν μόνο σε αυτή τη συσκευή — η βάση δεν έχει ενημερωθεί ακόμη|Επερχόμενα συμβάντα|Δεν υπάρχουν επερχόμενα συμβάντα|Επεξεργασία|Άνοιγμα στον χάρτη|Άνοιγμα στις «Κρατήσεις»',
+    tr:'Gezi|Benim|Tümü|Takvim|Diğer|Önceki ay|Sonraki ay|Etkinlik ekle|Gezi tarihleri|Bugüne git|Geçmiş etkinlikleri sil|Geçmiş etkinlik yok|Tüm geçmiş etkinlikler silinsin mi?|Başlangıç|Bitiş|Kaydet|Tarihleri kaldır|Her iki tarihi de girin|Bitiş başlangıçtan önce olamaz|Gezi 90 günü aşıyor — tarihleri kontrol edin|Gezi tarihlerini belirleyin|Etkinlik|Rezervasyon|Not|Bu günün hava durumu|yağmur|Bu gün etkinlik yok. Eklemek için «+»ya dokunun.|katılımcı|katılımcı|Uçuş|Konaklama|Ulaşım|Varış|Yemek|Biletler|Diğer|tüm gün|Takvimimden kaldır|Gezi tarihlerini takvimimde göster|Gezi tarihlerini organizatör gezi ayarlarından belirler|Tarihler kaydedilemedi — bağlantınızı kontrol edin|Tarihler yalnızca bu cihaza kaydedildi — veritabanı henüz güncellenmedi|Yaklaşan etkinlikler|Yaklaşan etkinlik yok|Düzenle|Haritada aç|“Rezervasyonlar”da aç'
   };
   const calLocale = () => (typeof getLang === 'function' ? getLang() : 'ru');
   const c = key => (CAL_TEXT[calLocale()] || CAL_TEXT.en).split('|')[CAL_KEYS.indexOf(key)] || key;
@@ -192,6 +192,26 @@
     .cal-ev-go{width:20px;height:20px;color:var(--t3);flex-shrink:0}
     .cal-ev-go.pin{color:var(--accent)}
     .cal-ev.past{opacity:.55}
+    .cal-tl.empty::before{display:none}
+    .cal-up-h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1rem;margin:22px 4px 10px}
+    .cal-up-h svg{width:18px;height:18px;color:var(--accent)}
+    .cal-up{display:flex;flex-direction:column;gap:10px}
+    .cal-upr{display:flex;align-items:center;gap:12px;padding:10px 12px;width:100%;text-align:left;color:var(--text);font:inherit;cursor:pointer}
+    .cal-upd{width:48px;flex-shrink:0;text-align:center;line-height:1.05}
+    .cal-upd b{display:block;font-size:1.25rem;font-weight:800}
+    .cal-upd small{display:block;font-size:.68rem;color:var(--t2);text-transform:uppercase;letter-spacing:.03em}
+    .cal-upr .cal-ev-ic{width:40px;height:40px}
+    .cal-vw{display:flex;flex-direction:column;gap:12px}
+    .cal-vw-hd{display:flex;align-items:center;gap:14px;padding:16px}
+    .cal-vw-hd .cal-ev-ic{width:54px;height:54px}
+    .cal-vw-t{font-size:1.2rem;font-weight:800;overflow-wrap:anywhere}
+    .cal-vw-k{font-size:.8rem;color:var(--t2);margin-top:2px}
+    .cal-vw-r{display:flex;align-items:flex-start;gap:12px;padding:13px 16px}
+    .cal-vw-r>svg{width:20px;height:20px;color:var(--accent);flex-shrink:0;margin-top:1px}
+    .cal-vw-r small{display:block;font-size:.72rem;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+    .cal-vw-r span{overflow-wrap:anywhere;white-space:pre-wrap}
+    .cal-vw-docs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+    .cal-vw-docs img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block;cursor:zoom-in}
     .cal-empty{padding:26px 16px;text-align:center;color:var(--t2);font-size:.88rem;line-height:1.45}
     .cal-fab{position:fixed;right:max(18px,calc(50% - 262px));bottom:calc(var(--sb) + 22px);width:58px;height:58px;border-radius:50%;border:0;background:linear-gradient(135deg,#8E80FF,#5B4BEA);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(91,75,234,.4);cursor:pointer;z-index:20}
     .cal-fab svg{width:26px;height:26px}
@@ -487,10 +507,12 @@
               ${Object.entries(KINDS).map(([id,k]) => `<span><i style="background:${k.color}"></i>${esc(c(id))}</span>`).join('')}
             </div>
             <button class="cal-add" type="button" data-a="add"><i data-lucide="plus"></i>${esc(c('addEvent'))}</button>
+            ${upcomingHtml()}
           `;
           body.querySelector('[data-a="dates"]')?.addEventListener('click', datesForm);
           bindFilters(body, screen);
           body.querySelector('[data-a="add"]').addEventListener('click', () => openForm(null, selected, openMonth));
+          body.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => { const e = allEvents().find(x => x.id === b.dataset.up); if (e) openView(e, openMonth); }));
           body.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { shiftMonth(+b.dataset.m); screen.refresh(); }));
           body.querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => {
             selected = b.dataset.day; month = selected.slice(0, 7); openDay();
@@ -599,6 +621,61 @@
       </button>`;
     }
 
+    // ===== Ближайшие события (под кнопкой «Добавить событие») =====
+    function upcomingHtml() {
+      const list = allEvents().filter(e => !isPast(e))
+        .sort((a, b) => (a.date + ' ' + (a.time || '00:00')).localeCompare(b.date + ' ' + (b.time || '00:00'))).slice(0, 5);
+      const row = e => {
+        const t = typeOf(e.type), d = parse(e.date) < parse(today()) ? today() : e.date;     // идёт сейчас — показываем сегодня
+        const sub = [e.time ? e.time + (e.endTime && !e.endDate ? '–' + e.endTime : '') : '', endOf(e) !== e.date ? rangeLabel(e.date, endOf(e)) : '', e.place].filter(Boolean).join(' · ')
+          || (TYPES.includes(t) ? c(t.id) : t.name);
+        return `<button class="cal-card cal-upr" type="button" data-up="${esc(e.id)}">
+          <span class="cal-upd"><b>${parse(d).getDate()}</b><small>${esc(monthName(parse(d), 'short'))}</small></span>
+          <span class="cal-ev-ic" style="background:${tBg(t)};color:${t.color}">${tIcon(t)}</span>
+          <span class="cal-ev-txt"><span class="cal-ev-ttl">${esc(e.title)}</span><span class="cal-ev-sub">${esc(sub)}</span></span>
+          <i data-lucide="chevron-right" class="cal-ev-go"></i></button>`;
+      };
+      return `<div class="cal-up-h"><i data-lucide="calendar-clock"></i>${esc(c('upcoming'))}</div>
+        <div class="cal-up">${list.length ? list.map(row).join('') : `<div class="cal-empty" style="padding:14px 8px">${esc(c('noUpcoming'))}</div>`}</div>`;
+    }
+
+    // ===== Событие целиком: все данные; «Изменить» — форма =====
+    function openView(e, back) {
+      const t = typeOf(e.type), [l1, l2] = SE(t);
+      const docs = e.docs ? e.docs : e.doc ? [e.doc] : [];
+      const when = (d, tm) => esc(fullDate(d)) + (tm ? ' · ' + esc(tm) : '');
+      const hasEnd = !!(e.endDate || e.endTime);
+      const rem = e.remind ? (REMIND.find(([h]) => +h === +e.remind) || [])[1] : null;
+      const row = (icon, label, html) => `<div class="cal-card cal-vw-r"><i data-lucide="${icon}"></i><div style="flex:1;min-width:0"><small>${esc(label)}</small><span>${html}</span></div></div>`;
+      ctx.openScreen({
+        title: TYPES.includes(t) ? c(t.id) : t.name,
+        onBack: back,
+        action: e.booking ? null : { icon: 'pencil', label: c('edit'), onClick: () => openForm(e, e.date, back) },
+        render(body) {
+          body.innerHTML = `<div class="cal-vw">
+              <div class="cal-card cal-vw-hd"><span class="cal-ev-ic" style="background:${tBg(t)};color:${t.color}">${tIcon(t)}</span>
+                <div style="min-width:0"><div class="cal-vw-t">${esc(e.title)}</div><div class="cal-vw-k">${esc(TYPES.includes(t) ? c(t.id) : t.name)}${ctx.trip && !e.booking ? ' · ' + esc(e.source === 'personal' ? c('mine') : c('trip')) : ''}</div></div></div>
+              ${row('calendar', hasEnd ? l1 : f('date'), when(e.date, e.time))}
+              ${hasEnd ? row('calendar-check', l2, when(e.endDate || e.date, e.endTime)) : ''}
+              ${e.sub && e.booking ? row('info', c('booking'), esc(e.sub)) : ''}
+              ${e.place ? row('map-pin', f('place').replace(/\s*\(.*\)$/, ''), esc(e.place)) : ''}
+              ${e.note ? row('file-text', c('note'), esc(e.note)) : ''}
+              ${rem ? row('bell', f('reminder'), esc(f(rem))) : ''}
+              ${docs.length ? `<div class="cal-vw-docs">${docs.map((d, i) => `<img src="${d}" alt="${esc(f('photoTicket', i + 1))}" data-img="${i}">`).join('')}</div>` : ''}
+              ${e.place ? `<button class="st-btn st-btn-g st-btn-fw" data-a="map"><i data-lucide="map"></i>${esc(c('openMap'))}</button>` : ''}
+              ${e.booking ? `<button class="st-btn st-btn-fw" data-a="bk"><i data-lucide="ticket"></i>${esc(c('openBooking'))}</button>`
+                : `<button class="st-btn st-btn-fw" data-a="edit"><i data-lucide="pencil"></i>${esc(c('edit'))}</button>`}
+            </div>`;
+          body.querySelector('[data-a="map"]')?.addEventListener('click', () => window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e.place), '_blank'));
+          body.querySelector('[data-a="edit"]')?.addEventListener('click', () => openForm(e, e.date, back));
+          body.querySelector('[data-a="bk"]')?.addEventListener('click', () => { try { sessionStorage.setItem('st_bk_open', e.bookingId); } catch (_) {} STHub.openService('bookings'); });
+          body.querySelectorAll('[data-img]').forEach(img => img.addEventListener('click', () => {
+            const w = window.open(); if (w) { w.document.title = e.title; w.document.body.style.cssText = 'margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh'; const im = w.document.createElement('img'); im.src = docs[+img.dataset.img]; im.style.cssText = 'max-width:100%;max-height:100vh'; w.document.body.appendChild(im); }
+          }));
+        }
+      });
+    }
+
     function openDay() {
       ctx.openScreen({
         title: fullDate(selected),
@@ -616,7 +693,7 @@
               </button>`).join('')}
             </div>
             ${wxRow(selected)}
-            <div class="cal-tl" id="cal-tl">
+            <div class="cal-tl${list.length ? '' : ' empty'}" id="cal-tl">
               ${list.length ? list.map(e => evRow(e, selected)).join('') : `<div class="cal-empty" style="margin-left:-72px">${esc(c('noEvents'))}</div>`}
             </div>
             <div style="height:90px"></div>
@@ -631,11 +708,7 @@
           body.querySelectorAll('[data-ev]').forEach(b => b.addEventListener('click', ev => {
             const e = allEvents().find(x => x.id === b.dataset.ev); if (!e) return;
             if (ev.target.closest('[data-map]')) { window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e.place), '_blank'); return; }
-            if (e.booking) { // бронь открываем в «Бронированиях»
-              try { sessionStorage.setItem('st_bk_open', e.bookingId); } catch (_) {}
-              STHub.openService('bookings'); return;
-            }
-            openForm(e, e.date, openDay);
+            openView(e, openDay);
           }));
           body.querySelector('.cal-fab').addEventListener('click', () => openForm(null, selected, openDay));
           body.querySelector('[data-a="wx"]')?.addEventListener('click', () => {
