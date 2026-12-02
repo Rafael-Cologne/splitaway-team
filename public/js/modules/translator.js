@@ -66,7 +66,21 @@
     IT:'it', SM:'it', VA:'it', PT:'pt', BR:'pt', NL:'nl', PL:'pl', CZ:'cs', SK:'sk', HR:'hr', SI:'sl', BA:'bs', RS:'sr', ME:'sr', TR:'tr', GR:'el', CY:'el', BG:'bg', RO:'ro', MD:'ro', HU:'hu', DK:'da', SE:'sv', NO:'no', FI:'fi', IS:'is', EE:'et', LV:'lv', LT:'lt', AL:'sq', MK:'mk', MT:'mt',
     UA:'uk', GE:'ka', AM:'hy', JP:'ja', CN:'zh', HK:'zh', TW:'zh', AE:'ar', SA:'ar', QA:'ar', EG:'ar', JO:'ar', LB:'ar', IQ:'ar', SY:'ar', OM:'ar', BH:'ar', KW:'ar', YE:'ar', LY:'ar', SD:'ar', RU:'ru', BY:'ru', KZ:'kk', KG:'ky', AZ:'az', UZ:'uz', MN:'mn', IL:'he', IR:'fa', IN:'hi', PK:'ur', BD:'bn', NP:'ne', LK:'si', TH:'th', VN:'vi', ID:'id', MY:'ms', PH:'tl', KR:'ko', KH:'km', LA:'lo', MM:'my', KE:'sw', TZ:'sw', ET:'am', ZA:'af', US:'en', GB:'en', IE:'en', AU:'en', NZ:'en', CA:'en', SG:'en' };
   const flag = (c, cls) => `<img class="${cls || 'tl-flag'}" src="https://flagcdn.com/w80/${L[c] ? L[c].cc : 'un'}.png" alt="" onerror="this.style.visibility='hidden'">`;
-  const nm = c => (L[c] ? L[c].n : c);
+  // Название языка — на языке интерфейса (Intl.DisplayNames); по-русски или если браузер не умеет — из списка выше
+  const uiCode = () => { try { return String((typeof getLang === 'function' && getLang()) || 'ru').slice(0, 2); } catch (_) { return 'ru'; } };
+  const dnCache = {};
+  const nm = c => {
+    const ui = uiCode();
+    if (ui !== 'ru' && window.Intl && Intl.DisplayNames) {
+      try {
+        const dn = dnCache[ui] || (dnCache[ui] = new Intl.DisplayNames([ui], { type: 'language' }));
+        const n = dn.of(c === 'tl' ? 'fil' : c);
+        if (n && n.toLowerCase() !== c) return n.charAt(0).toLocaleUpperCase(ui) + n.slice(1);
+      } catch (_) {}
+    }
+    return L[c] ? L[c].n : c;
+  };
+  const trUI = t => { try { return window.STModuleUI ? STModuleUI.translate(t) : t; } catch (_) { return t; } };
   const regionName = cc => { try { return new Intl.DisplayNames(['ru'], { type: 'region' }).of(cc); } catch (_) { return cc; } };
 
   // ---------- Разговорник: 50 фраз, встроены на 7 языках ----------
@@ -219,10 +233,14 @@
 
   // ---------- Голос ----------
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // Голос языка. Системы пишут код по-разному: «de-DE», «de_DE», старые Android — «iw» для иврита, «in» для индонезийского
+  const VOICE_ALIAS = { he: ['iw'], id: ['in'], no: ['nb', 'nn'], tl: ['fil'], yi: ['ji'] };
+  const normLang = x => String(x || '').replace(/_/g, '-').toLowerCase();
   function voiceFor(c) {
     if (!('speechSynthesis' in window) || !L[c]) return null;
-    const vs = speechSynthesis.getVoices();
-    return vs.find(v => v.lang === L[c].v) || vs.find(v => (v.lang || '').toLowerCase().startsWith(c)) || null;
+    const vs = speechSynthesis.getVoices(), want = normLang(L[c].v), pre = [c].concat(VOICE_ALIAS[c] || []);
+    return vs.find(v => normLang(v.lang) === want)
+      || vs.find(v => pre.some(x => normLang(v.lang) === x || normLang(v.lang).startsWith(x + '-'))) || null;
   }
   if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); } catch (_) {} } // браузер подгружает список голосов заранее
   // Голоса ставит система (Windows, Android, iOS) — для многих языков их нет. Тогда читаем голосом близкого языка
@@ -389,7 +407,7 @@
       for (const [a, b] of [[c, my], [my, c]]) {
         const av = await deviceAvail(a, b);
         if (av === 'downloadable' || av === 'downloading') {
-          try { say('Языковая модель ' + nm(c) + '…'); await deviceTranslator(a, b, p => say('Языковая модель ' + nm(c) + ': ' + Math.round(p * 100) + '%')); availMemo[a + '>' + b] = { v: 'available', t: Date.now() }; res.device = 'ok'; } catch (_) { res.device = 'fail'; }
+          try { say(trUI('Языковая модель') + ' ' + nm(c) + '…'); await deviceTranslator(a, b, p => say(trUI('Языковая модель') + ' ' + nm(c) + ': ' + Math.round(p * 100) + '%')); availMemo[a + '>' + b] = { v: 'available', t: Date.now() }; res.device = 'ok'; } catch (_) { res.device = 'fail'; }
         } else if (av === 'available') res.device = 'ok';
       }
     }
@@ -410,7 +428,7 @@
       }
     }
     // 3) распознавание текста с фото
-    if (L[c] && L[c].o) { say('Текст с фото: ' + nm(c) + '…'); await cacheUrls([...ocrUrls(c), OCR + 'tesseract.min.js', OCR + 'worker.min.js', OCR + coreFile()]); res.ocr = (await ocrCached(c)) ? 'ok' : 'fail'; }
+    if (L[c] && L[c].o) { say(trUI('Текст с фото:') + ' ' + nm(c) + '…'); await cacheUrls([...ocrUrls(c), OCR + 'tesseract.min.js', OCR + 'worker.min.js', OCR + coreFile()]); res.ocr = (await ocrCached(c)) ? 'ok' : 'fail'; }
     return res;
   }
   // какой файл ядра Tesseract выберет этот браузер (та же проверка, что в worker.min.js)
@@ -584,7 +602,7 @@
         root.querySelector('.tl-lang-search').addEventListener('input', e => {
           const q = e.target.value.trim().toLocaleLowerCase();
           root.querySelectorAll('.tl-lh').forEach(h => { h.style.display = q ? 'none' : ''; });
-          root.querySelectorAll('[data-c]').forEach(b => { const c = b.dataset.c; b.style.display = !q || b.textContent.toLocaleLowerCase().includes(q) || nm(c).toLocaleLowerCase().includes(q) || c.includes(q) ? '' : 'none'; });
+          root.querySelectorAll('[data-c]').forEach(b => { const c = b.dataset.c; b.style.display = !q || b.textContent.toLocaleLowerCase().includes(q) || nm(c).toLocaleLowerCase().includes(q) || (L[c] && L[c].n.toLocaleLowerCase().includes(q)) || c.includes(q) ? '' : 'none'; });
         });
         root.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { close(); bumpLang(b.dataset.c); onPick(b.dataset.c); }));
       });
@@ -681,7 +699,7 @@
           const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(180, ta.scrollHeight) + 'px'; };
           const show = () => {
             if (S.err) out.innerHTML = `<div class="tl-err">${esc(S.err)}</div>`;
-            else if (S.res) { out.innerHTML = resultHtml(S.res, S.note ? `<div class="tl-note">${esc(S.note)}</div>` : ''); bindResult(out, S.res); }
+            else if (S.res) { out.innerHTML = resultHtml(S.res, S.note ? `<div class="tl-note"><span>Определён язык:</span> <span>${esc(S.note)}</span></div>` : ''); bindResult(out, S.res); }
             else out.innerHTML = S.text.trim() ? '<div class="tl-note">Перевожу…</div>' : '';
             icons(out);
           };
@@ -696,7 +714,7 @@
               const det = await detect(text);
               let from = S.a, to = S.b, note = '';
               if (det === S.b) { from = S.b; to = S.a; }
-              else if (det && det !== S.a) { from = det; to = S.b; note = 'Определён язык: ' + nm(det).toLowerCase(); }
+              else if (det && det !== S.a) { from = det; to = S.b; note = nm(det); }
               try {
                 const r = await translate(text, from, to);
                 if (my_ !== seq) return;
@@ -738,15 +756,15 @@
         const them = foreign();
         body.innerHTML = `
           <div class="tl-card" style="display:flex;align-items:center;gap:10px;justify-content:center;font-weight:700">
-            <button class="tl-chip" type="button" data-a="me">${flag(my)}Я · ${esc(nm(my))}</button><i data-lucide="arrow-left-right" style="width:18px;height:18px;color:#5b4bd6"></i>
+            <button class="tl-chip" type="button" data-a="me">${flag(my)}<span>Я</span> · ${esc(nm(my))}</button><i data-lucide="arrow-left-right" style="width:18px;height:18px;color:#5b4bd6"></i>
             <button class="tl-chip" type="button" data-a="them">${flag(them)}${esc(nm(them))}</button></div>
           <div class="tl-chat" id="chat" style="margin-top:12px"></div>
           ${Rec ? '' : `<div class="tl-err">Голосовой ввод не поддерживается этим браузером (нужен Chrome). Можно печатать — перевод покажется крупно и озвучится.</div>
             <textarea class="tl-ta" id="tk-in" placeholder="Введите фразу…" style="margin-top:10px;min-height:70px"></textarea>`}
           <div class="tl-talk">
             <div class="tl-2">
-              <button class="tl-btn" type="button" data-s="me"><i data-lucide="${Rec ? 'mic' : 'send'}"></i>${Rec ? 'Говорю я' : 'Я сказал'} · ${my.toUpperCase()}</button>
-              <button class="tl-btn lite" type="button" data-s="them"><i data-lucide="${Rec ? 'mic' : 'send'}"></i>${Rec ? 'Собеседник' : 'Собеседник сказал'} · ${them.toUpperCase()}</button>
+              <button class="tl-btn" type="button" data-s="me"><i data-lucide="${Rec ? 'mic' : 'send'}"></i><span>${Rec ? 'Говорю я' : 'Я сказал'}</span> · ${my.toUpperCase()}</button>
+              <button class="tl-btn lite" type="button" data-s="them"><i data-lucide="${Rec ? 'mic' : 'send'}"></i><span>${Rec ? 'Собеседник' : 'Собеседник сказал'}</span> · ${them.toUpperCase()}</button>
             </div>
             <label class="tl-sw"><span>Озвучивать перевод вслух</span><input type="checkbox" id="tk-say" ${S.auto ? 'checked' : ''}></label>
           </div>`;
@@ -763,7 +781,7 @@
         draw();
         body.querySelector('#tk-say').addEventListener('change', e => { S.auto = e.target.checked; LS.set('autoSay', S.auto); });
         body.querySelector('[data-a="them"]').addEventListener('click', () => pickLang('Язык собеседника', them, c => { if (c === my) return; if (S.a === my) S.b = c; else S.a = c; savePair(); screen.refresh(); }, c => c !== my));
-        body.querySelector('[data-a="me"]').addEventListener('click', () => ctx.toast('Ваш язык — ' + nm(my).toLowerCase() + ' (язык приложения)'));
+        body.querySelector('[data-a="me"]').addEventListener('click', () => ctx.toast(trUI('Ваш язык — язык приложения') + ': ' + nm(my)));
         const addMsg = async (side, src) => {
           const from = side === 'me' ? my : them, to = side === 'me' ? them : my;
           draw({ side, text: src });
@@ -835,7 +853,7 @@
           st.file = f; st.url = URL.createObjectURL(f); st.text = ''; st.res = null; st.err = ''; st.busy = 'Готовлю распознавание…'; st.pct = 0; draw();
           let lastDraw = 0;
           try {
-            st.text = await readPhoto(f, S.camLang, (s, p) => { st.busy = /recogniz/.test(s) ? 'Распознаю текст…' : 'Загружаю язык «' + nm(S.camLang) + '»…'; st.pct = p; if (Date.now() - lastDraw > 250) { lastDraw = Date.now(); draw(); } });
+            st.text = await readPhoto(f, S.camLang, (s, p) => { st.busy = /recogniz/.test(s) ? 'Распознаю текст…' : trUI('Загружаю язык') + ' «' + nm(S.camLang) + '»…'; st.pct = p; if (Date.now() - lastDraw > 250) { lastDraw = Date.now(); draw(); } });
             st.busy = '';
             if (!st.text) { st.err = 'Текст на фото не найден. Снимите ближе, ровно и при хорошем освещении.'; draw(); return; }
             draw(); doTranslate();
@@ -860,7 +878,7 @@
             <div class="tl-ph" data-i="${i}"><span><b translate="no">${esc(list[i])}</b>${mean(i) === list[i] ? '' : `<small${mean(i) === p[1] ? '' : ' translate="no"'}>${esc(mean(i))}</small>`}</span>
               <button class="tl-act" type="button" data-say="${i}" aria-label="Озвучить"><i data-lucide="volume-2"></i></button>
               <button class="tl-act${isFav({ from: 'ru', to: c, src: p[1] }) ? ' fav' : ''}" type="button" data-fav="${i}" aria-label="В избранное"><i data-lucide="star"></i></button></div>`).join('')}</div>
-            <div class="tl-note">Нажмите на фразу, чтобы показать её собеседнику крупно. ${phraseState(c) === 'builtin' ? 'Фразы встроены в приложение и работают без интернета.' : 'Фразы скачаны и работают без интернета.'}</div>`
+            <div class="tl-note"><span>Нажмите на фразу, чтобы показать её собеседнику крупно.</span> <span>${phraseState(c) === 'builtin' ? 'Фразы встроены в приложение и работают без интернета.' : 'Фразы скачаны и работают без интернета.'}</span></div>`
           : `<div class="tl-card" style="margin-top:8px"><b><span>Фразы ещё не скачаны:</span> <span>${esc(nm(c))}</span></b>
               <div class="tl-note">Скачайте их один раз, пока есть интернет, — потом они будут работать офлайн.</div>
               <button class="tl-btn" type="button" data-a="dl" style="margin-top:12px"><i data-lucide="download"></i>Скачать фразы</button><div class="tl-note" id="ph-st"></div></div>`}`;
@@ -981,7 +999,7 @@
           if (!online()) { ctx.toast('Нужен интернет, чтобы скачать язык'); return; }
           st.busy = c; st.msg = ''; screen.refresh();
           try { await downloadLang(c, my, t => { st.msg = t; const n = body.querySelector('#pk-note-' + c); if (n) n.textContent = t; }); } catch (_) {}
-          st.busy = null; st.msg = ''; st.stat[c] = await langStatus(c, my); ctx.toast('Готово: ' + nm(c)); screen.refresh();
+          st.busy = null; st.msg = ''; st.stat[c] = await langStatus(c, my); ctx.toast(trUI('Готово:') + ' ' + nm(c)); screen.refresh();
         }));
         order.forEach(async c => { if (st.stat[c]) return; st.stat[c] = await langStatus(c, my); if (!st.busy) screen.refresh(); });
       });
