@@ -214,7 +214,7 @@
   //  4) результат хранится на устройстве 7 дней — повторный поиск мгновенный.
   const CITY_TTL = 7 * 86400000;
   const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://z.overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
-  const lsKey = key => 'st_guide_city9_' + key;
+  const lsKey = key => 'st_guide_city10_' + key;
   const lsRead = key => { try { const v = JSON.parse(localStorage.getItem(lsKey(key)) || 'null'); return v && Date.now() - v.t < CITY_TTL ? v.data : null; } catch (_) { return null; } };
   const lsWrite = (key, data) => { try { localStorage.setItem(lsKey(key), JSON.stringify({ t: Date.now(), data })); } catch (_) {} };
 
@@ -387,8 +387,15 @@
     const l = resolveLang(lang);
     const pLang = photonLang(l);
     const city = data.displayName.split(',')[0].trim();
-    const terms = ['restaurant', 'cafe', 'bakery'];
-    if (FOOD_TERMS_BY_LANG[l]) terms.push(FOOD_TERMS_BY_LANG[l]);
+    const rawTerms = ['restaurant', 'cafe', 'bakery'];
+    if (FOOD_TERMS_BY_LANG[l]) rawTerms.push(FOOD_TERMS_BY_LANG[l]);
+    const seenTerms = new Set();
+    const terms = rawTerms.filter(t => {
+      const k = t.toLowerCase();
+      if (seenTerms.has(k)) return false;
+      seenTerms.add(k);
+      return true;
+    });
     const results = await Promise.allSettled(terms.map(async term => {
       const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(term + ' ' + city) +
         `&lat=${data.lat}&lon=${data.lon}&limit=50&lang=${encodeURIComponent(pLang)}`;
@@ -413,6 +420,21 @@
     return results.flatMap(r => r.status === 'fulfilled' ? r.value : []);
   }
 
+  // Запасной источник заведений «Еда и кофе» через Overpass (OSM), если Photon не ответил или вернул мало результатов.
+  function overpassFoodPlaces(data, lang = 'ru') {
+    const query = `
+      [out:json][timeout:18];
+      (
+        node["amenity"~"restaurant|cafe|bakery|bar|pub|fast_food"]["name"](around:3500,${data.lat},${data.lon});
+        way["amenity"~"restaurant|cafe|bakery|bar|pub"]["name"](around:3500,${data.lat},${data.lon});
+      );
+      out center 80;
+    `.trim();
+    const opts = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'data=' + encodeURIComponent(query) };
+    return Promise.any(OVERPASS.map(u => fetchJSON(u, opts, 12000)))
+      .then(ov => osmElementsToPlaces(ov.elements, data.lat, data.lon, data.displayName.split(',')[0].trim(), lang).filter(p => p.cat === 'food'));
+  }
+
   // Места из Википедии рядом с центром города (запасной источник для малых городов)
   const WIKI_SKIP = /несохранивш|снесён|станци|метрополитен|линия|вокзал|аэропорт|район|округ|квартал|улиц|площадь в|переулок|школ|гимнази|университет|больниц|кладбищ|компани|предприяти|производител|завод|министерств|правительств|посольств|партия|профсоюз|издательств|газет|радиостанц|телеканал|футбольн|хоккейн|клуб|команд|ипподром|отель|гостиниц|город в|бывший город|муниципалитет|провинци|коммуна|община|деревн|село|диалект|язык|олимпийск|евровидени|eurovision|фестивал|чемпионат|турнир|конкурс|выставк|ярмарк|матч|концерт|municipality|province|university|dialect|manufacturer|radio station|hockey|trade fair|city district|racecourse|bahnhof|u-bahn|s-bahn|flughafen|stadtteil|bezirk|straße|schule|universität|krankenhaus|friedhof|unternehmen|ministerium|botschaft|zeitung|fußball|gemeinde|gare|métro|aéroport|quartier|arrondissement|école|université|hôpital|cimetière|commune|estación|aeropuerto|barrio|universidad|hospital|cementerio|municipio|stazione|aeroporto|università|ospedale|cimitero|comune|dworzec|lotnisko|dzielnica|uniwersytet|szpital|cmentarz|gmina|σταθμός|αεροδρόμιο|πανεπιστήμιο|νοσοκομείο|ξενοδοχείο|istasyon|havalimanı|üniversite|hastane|mezarlık|belediye/i;
 
@@ -435,19 +457,15 @@
       .trim();
   }
 
-  // Главный источник: путеводитель Wikivoyage на языке приложения (с fallback на en)
+  // Главный источник: путеводитель Wikivoyage на языке приложения
   async function wikivoyagePlaces(cityName, cityShort, lat, lon, lang = 'ru') {
     const l = resolveLang(lang);
-    const editions = l === 'en' ? ['en'] : [l, 'en'];
     const titles = [...new Set([cityShort, cityName].filter(Boolean))];
     let wt = '';
-    for (const ed of editions) {
-      for (const t of titles) {
-        const url = `https://${encodeURIComponent(ed)}.wikivoyage.org/w/api.php?action=parse&page=${encodeURIComponent(t)}&prop=wikitext&redirects=1&format=json&origin=*`;
-        const j = await fetchJSON(url, null, 7000).catch(() => null);
-        if (j?.parse?.wikitext?.['*']) { wt = j.parse.wikitext['*']; break; }
-      }
-      if (wt) break;
+    for (const t of titles) {
+      const url = `https://${encodeURIComponent(l)}.wikivoyage.org/w/api.php?action=parse&page=${encodeURIComponent(t)}&prop=wikitext&redirects=1&format=json&origin=*`;
+      const j = await fetchJSON(url, null, 7000).catch(() => null);
+      if (j?.parse?.wikitext?.['*']) { wt = j.parse.wikitext['*']; break; }
     }
     if (!wt) return [];
 
@@ -588,10 +606,10 @@
 
   const TOURIST_WHITELIST_RE = /музе|галере|собор|церков|храм|базилик|костёл|мечет|синагог|замок|крепост|дворец|парк|сад\b|сады|зоопарк|мост\b|башн|курант|площадь|памятник|монумент|театр|опер|филармон|ратуш|фонтан|ворота|арка|смотров|набережн|руины|монастыр|аббатств|достопримечательн|museum|gallery|cathedral|church|basilica|mosque|synagogue|castle|fortress|palace|park|garden|zoo|bridge|tower|square|plaza|monument|theatre|opera|town hall|fountain|gate|arch|abbey|monastery|dom\b|kirche|kathedrale|kapelle|kloster|schloss|burg\b|palais|palast|rathaus|turm\b|brücke|brunnen|denkmal|platz|garten|tierpark|galerie|oper\b|église|cathédrale|basilique|château|jardin|pont\b|tour\b|fontaine|opéra|théâtre|abbaye|monastère|catedral|iglesia|castillo|palacio|parque|jardín|puente|torre|fuente|teatro|monasterio|chiesa|cattedrale|castello|palazzo|parco|giardino|ponte\b|piazza|fontana|abbazia|kościół|katedra|zamek|pałac|ogród|most\b|wieża|rynek|pomnik|fontanna|teatr|klasztor|ναός|εκκλησία|καθεδρικός|κάστρο|παλάτι|πάρκο|μουσείο|γέφυρα|πύργος|πλατεία|μνημείο|θέατρο|μονή|cami|kilise|katedral|kale\b|saray|müze|köprü|kule\b|meydan|anıt|tiyatro|manastır/i;
 
-  async function fetchWikiPlacesForEdition(lat, lon, cityName, cityShort, wikiLang) {
+  async function fetchWikiPlacesForEdition(lat, lon, cityName, cityShort, wikiLang, timeoutMs = 15000) {
     const url = `https://${encodeURIComponent(wikiLang)}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch` +
       `&ggscoord=${lat}|${lon}&ggsradius=8000&ggslimit=100&prop=coordinates|pageimages|description&colimit=max&pilimit=max&pithumbsize=240`;
-    const j = await fetchJSON(url, null, 9000);
+    const j = await fetchJSON(url, null, timeoutMs);
     const pages = Object.values(j?.query?.pages || {});
     const cityN = String(cityName || '').toLowerCase();
     return pages.filter(p => {
@@ -619,12 +637,89 @@
     });
   }
 
+  // Пакетный перевод мест из английского fallback на язык приложения через langlinks + Wikidata.
+  async function localizeEnglishWikiPlaces(places, targetLang) {
+    const l = resolveLang(targetLang);
+    if (!places.length || l === 'en') return places;
+    const enPlaces = places.filter(p => p.wikiTag && p.wikiTag.startsWith('en:'));
+    if (!enPlaces.length) return places;
+
+    for (let i = 0; i < enPlaces.length; i += 50) {
+      const chunk = enPlaces.slice(i, i + 50);
+      const byTitle = new Map();
+      for (const p of chunk) {
+        const t = p.wikiTag.slice(3);
+        if (t) byTitle.set(t, p);
+      }
+      const titles = [...byTitle.keys()];
+      if (!titles.length) continue;
+
+      try {
+        const llUrl = 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*' +
+          `&titles=${encodeURIComponent(titles.join('|'))}&prop=langlinks|pageprops&lllang=${encodeURIComponent(l)}&lllimit=max&ppprop=wikibase_item`;
+        const llRes = await fetchJSON(llUrl, null, 10000).catch(() => null);
+        const normMap = new Map();
+        for (const n of llRes?.query?.normalized || []) normMap.set(n.to, n.from);
+        const qidToPlaces = new Map();
+
+        for (const page of Object.values(llRes?.query?.pages || {})) {
+          const place = byTitle.get(page.title) || byTitle.get(normMap.get(page.title));
+          if (!place) continue;
+          const localTitle = page.langlinks?.[0]?.['*'] || '';
+          if (localTitle) {
+            place.name = localTitle.replace(/\s*\([^)]*\)\s*$/, '');
+            place.wikiTag = `${l}:${localTitle}`;
+          }
+          const qid = page.pageprops?.wikibase_item || '';
+          if (qid) {
+            if (!qidToPlaces.has(qid)) qidToPlaces.set(qid, []);
+            qidToPlaces.get(qid).push(place);
+          }
+        }
+
+        const qids = [...qidToPlaces.keys()];
+        if (qids.length) {
+          const wdUrl = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*' +
+            `&ids=${encodeURIComponent(qids.join('|'))}&props=labels|descriptions&languages=${encodeURIComponent(l)}`;
+          const wdRes = await fetchJSON(wdUrl, null, 10000).catch(() => null);
+          for (const [qid, list] of qidToPlaces.entries()) {
+            const ent = wdRes?.entities?.[qid];
+            if (!ent) continue;
+            const wdLabel = ent.labels?.[l]?.value || '';
+            const wdDesc = ent.descriptions?.[l]?.value || '';
+            for (const place of list) {
+              if (wdLabel && place.wikiTag.startsWith('en:')) {
+                place.name = wdLabel.replace(/\s*\([^)]*\)\s*$/, '');
+              }
+              if (wdDesc) {
+                place.typeLabel = wdDesc.charAt(0).toUpperCase() + wdDesc.slice(1);
+              }
+            }
+          }
+        }
+      } catch (_) { /* оставляем английский, если пакетный перевод не удался */ }
+    }
+    return places;
+  }
+
   async function wikiPlaces(lat, lon, cityName, cityShort, lang = 'ru') {
     const l = resolveLang(lang);
-    const primary = await fetchWikiPlacesForEdition(lat, lon, cityName, cityShort, l).catch(() => []);
-    if (primary.length >= 3 || l === 'en') return primary;
-    const fallback = await fetchWikiPlacesForEdition(lat, lon, cityName, cityShort, 'en').catch(() => []);
-    return primary.length ? mergePlaces(primary, fallback) : fallback;
+    let primary = null;
+    try {
+      primary = await fetchWikiPlacesForEdition(lat, lon, cityName, cityShort, l, 15000);
+    } catch (_) {
+      // Одна повторная попытка на языке приложения при медленной мобильной сети.
+      await new Promise(res => setTimeout(res, 600));
+      primary = await fetchWikiPlacesForEdition(lat, lon, cityName, cityShort, l, 15000).catch(() => null);
+    }
+    if (Array.isArray(primary) && (primary.length >= 3 || l === 'en')) {
+      return { places: primary, usedFallback: false };
+    }
+    if (l === 'en') return { places: [], usedFallback: false };
+    const fallbackRaw = await fetchWikiPlacesForEdition(lat, lon, cityName, cityShort, 'en', 12000).catch(() => []);
+    const fallback = await localizeEnglishWikiPlaces(fallbackRaw, l);
+    const merged = Array.isArray(primary) && primary.length ? mergePlaces(primary, fallback) : fallback;
+    return { places: merged, usedFallback: fallback.length > 0 || primary === null };
   }
 
   const RELIGIOUS_RE = /собор|церков|храм|базилик|костёл|кирх|часовн|аббатств|монастыр|мечет|синагог|church|cathedral|basilica|mosque|synagogue|chapel|abbey|monastery|dom\b|kirche|kathedrale|kapelle|kloster|moschee|synagoge|église|cathédrale|chapelle|mosquée|iglesia|catedral|capilla|mezquita|sinagoga|monasterio|chiesa|cattedrale|cappella|moschea|abbazia|kościół|katedra|kaplica|klasztor|meczet|synagoga|εκκλησία|καθεδρικός|ναός|μονή|τζαμί|kilise|katedral|cami|manastır|sinagog/i;
@@ -886,19 +981,24 @@
     }
 
     const wvP = wikivoyagePlaces(city, cityShort, lat, lon, l).catch(() => []);
-    const wpP = wikiPlaces(lat, lon, city, cityShort, l).catch(() => []);
+    const wpP = wikiPlaces(lat, lon, city, cityShort, l).catch(() => ({ places: [], usedFallback: false }));
     const ovFull = overpassPlaces(lat, lon, cityShort, 30000, l);
     // Викигид (~0.6с) + отфильтрованный белый список Википедии (~1.5с): быстро и без 502 от Wikidata SPARQL
-    const curatedP = Promise.all([wvP, wpP]).then(([wv, wp]) => mergePlaces(wv, wp));
-    const ovQuick = curatedP.then(cur => Promise.race([ovFull, new Promise(res => setTimeout(() => res(null), cur.length >= 12 ? 2500 : 7000))])).catch(() => null);
+    const curatedP = Promise.all([wvP, wpP]).then(([wv, wp]) => ({
+      places: mergePlaces(wv, wp.places || []),
+      usedLangFallback: Boolean(wp.usedFallback)
+    }));
+    const ovQuick = curatedP.then(cur => Promise.race([ovFull, new Promise(res => setTimeout(() => res(null), cur.places.length >= 12 ? 2500 : 7000))])).catch(() => null);
 
     const [wiki, curated, ov] = await Promise.all([wikiP, curatedP, ovQuick]);
-    const places = mergePlaces(curated, ov || []);
+    const places = mergePlaces(curated.places, ov || []);
     if (!places.length) throw new Error('Не удалось загрузить места: сервисы карт перегружены. Попробуйте ещё раз через минуту');
 
+    const usedLangFallback = Boolean(curated.usedLangFallback);
     const result = {
       isCountry: false,
       lang: l,
+      usedLangFallback,
       city,
       displayName: (geo.display_name || city).split(',').slice(0, 2).join(', '),
       geoType, geoFullName,
@@ -908,17 +1008,18 @@
       osmPending: !ov
     };
     cityCache.set(key, result);
-    if (ov) lsWrite(key, result);
+    // Не кэшируем на 7 дней результат из английского fallback, чтобы при следующем открытии повторился запрос на языке приложения.
+    if (ov && !usedLangFallback) lsWrite(key, result);
     // OSM ответил позже — дополним места и обновим кэш
     if (!ov) {
       result.ovPromise = ovFull.then(list => {
         result.osmPending = false;
         if (list && list.length) result.places = mergePlaces(result.places, list);
-        lsWrite(key, Object.assign({}, result, { ovPromise: undefined, osmPending: false }));
+        if (!usedLangFallback) lsWrite(key, Object.assign({}, result, { ovPromise: undefined, osmPending: false }));
         return true;
       }).catch(() => {
         result.osmPending = false;
-        lsWrite(key, Object.assign({}, result, { ovPromise: undefined, osmPending: false }));
+        if (!usedLangFallback) lsWrite(key, Object.assign({}, result, { ovPromise: undefined, osmPending: false }));
         return false;
       });
     }
@@ -1109,11 +1210,17 @@
       state.foodLoading = true;
       screen.refresh();
       try {
-        const found = await photonFoodPlaces(data, lang);
+        let found = await photonFoodPlaces(data, lang).catch(() => []);
+        if (found.length < 5) {
+          const osmFood = await overpassFoodPlaces(data, lang).catch(() => []);
+          if (osmFood.length) found = mergePlaces(found, osmFood);
+        }
         if (!state.alive || state.data !== data) return;
-        data.places = mergePlaces(data.places, found);
-        data.foodLoaded = true;
-        lsWrite(cityCacheKey(lang, data.city), data);
+        if (found.length) {
+          data.places = mergePlaces(data.places, found);
+          data.foodLoaded = true;
+          if (!data.usedLangFallback) lsWrite(cityCacheKey(lang, data.city), data);
+        }
       } catch (_) {
         // При сетевой ошибке можно повторить загрузку, вновь выбрав фильтр.
       } finally {
@@ -1180,8 +1287,8 @@
             <div style="flex:1;min-width:0">
               <div class="st-card-title">${esc(p.name)}</div>
               <div class="st-guide-badges">
-                <span class="st-guide-badge">${esc(p.typeLabel)}</span>
-                ${p.free ? '<span class="st-guide-badge free">Бесплатно</span>' : ''}
+                <span class="st-guide-badge">${esc(ui(p.typeLabel))}</span>
+                ${p.free ? `<span class="st-guide-badge free">${esc(ui('Бесплатно'))}</span>` : ''}
                 ${distText ? `<span class="st-guide-badge dist">${esc(distText)}</span>` : ''}
               </div>
             </div>
@@ -1413,7 +1520,7 @@
         title.textContent = p.name;
         const sub = document.createElement('div');
         sub.style.cssText = 'color:#666;font-size:12px;margin-top:2px';
-        sub.textContent = p.typeLabel + (p.free ? ' • Бесплатно' : '');
+        sub.textContent = ui(p.typeLabel) + (p.free ? ' • ' + ui('Бесплатно') : '');
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'st-guide-pop-btn' + (isSaved ? ' saved' : '');
