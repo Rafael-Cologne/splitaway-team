@@ -40,7 +40,7 @@
     es: { n: 'Испанский', cc: 'es', v: 'es-ES', o: 'spa' }, it: { n: 'Итальянский', cc: 'it', v: 'it-IT', o: 'ita' },
     pt: { n: 'Португальский', cc: 'pt', v: 'pt-PT', o: 'por' }, nl: { n: 'Нидерландский', cc: 'nl', v: 'nl-NL', o: 'nld' },
     pl: { n: 'Польский', cc: 'pl', v: 'pl-PL', o: 'pol' }, cs: { n: 'Чешский', cc: 'cz', v: 'cs-CZ', o: 'ces' },
-    hr: { n: 'Хорватский', cc: 'hr', v: 'hr-HR', o: 'hrv' }, tr: { n: 'Турецкий', cc: 'tr', v: 'tl-TR', o: 'tur' },
+    hr: { n: 'Хорватский', cc: 'hr', v: 'hr-HR', o: 'hrv' }, tr: { n: 'Турецкий', cc: 'tr', v: 'tr-TR', o: 'tur' },
     el: { n: 'Греческий', cc: 'gr', v: 'el-GR', o: 'ell' }, uk: { n: 'Украинский', cc: 'ua', v: 'uk-UA', o: 'ukr' },
     ka: { n: 'Грузинский', cc: 'ge', v: 'ka-GE', o: 'kat' }, hy: { n: 'Армянский', cc: 'am', v: 'hy-AM', o: 'hye' },
     ja: { n: 'Японский', cc: 'jp', v: 'ja-JP', o: 'jpn' }, zh: { n: 'Китайский', cc: 'cn', v: 'zh-CN', o: 'chi_sim' }, ar: { n: 'Арабский', cc: 'ae', v: 'ar-SA', o: 'ara' },
@@ -225,13 +225,40 @@
     return vs.find(v => v.lang === L[c].v) || vs.find(v => (v.lang || '').toLowerCase().startsWith(c)) || null;
   }
   if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); } catch (_) {} } // браузер подгружает список голосов заранее
-  function speak(text, c) {
-    if (!('speechSynthesis' in window)) return false;
+  // Голоса ставит система (Windows, Android, iOS) — для многих языков их нет. Тогда читаем голосом близкого языка
+  // (сербский — хорватским, переведя кириллицу в латиницу), а если и его нет — честно говорим, а не молчим.
+  const NEAR = { sr: ['hr', 'bs', 'sl'], bs: ['hr', 'sr'], hr: ['bs', 'sr', 'sl'], sl: ['hr'], mk: ['bg', 'sr'], uk: ['ru'], be: ['ru'], no: ['da', 'sv'], da: ['no', 'sv'], sv: ['no', 'da'] };
+  const SR_LAT = { 'а':'a','б':'b','в':'v','г':'g','д':'d','ђ':'đ','е':'e','ж':'ž','з':'z','и':'i','ј':'j','к':'k','л':'l','љ':'lj','м':'m','н':'n','њ':'nj','о':'o','п':'p','р':'r','с':'s','т':'t','ћ':'ć','у':'u','ф':'f','х':'h','ц':'c','ч':'č','џ':'dž','ш':'š' };
+  const srLatin = t => String(t).replace(/[Ѐ-ӿ]/g, ch => { const l = SR_LAT[ch.toLowerCase()]; if (l == null) return ch; return ch === ch.toLowerCase() ? l : l.charAt(0).toUpperCase() + l.slice(1); });
+  function pickVoice(c) {
+    const own = voiceFor(c); if (own) return { v: own, c };
+    for (const n of NEAR[c] || []) { const v = voiceFor(n); if (v) return { v, c: n }; }
+    return null;
+  }
+  const warned = new Set();
+  const NO_VOICE = 'Нет голоса для этого языка на устройстве. Добавьте его: «Синтез речи» (Android), «Язык и регион» (Windows), «Устное содержимое» (iPhone).';
+  function speakNow(text, c, p) {
+    const t = c === 'sr' && p.c !== 'sr' ? srLatin(text) : text;         // хорватский голос не читает кириллицу
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.voice = p.v; u.lang = p.v.lang; u.rate = 0.92;
+    speechSynthesis.speak(u);
+  }
+  // auto — автоозвучка в «Разговоре»: про отсутствие голоса говорим один раз, при нажатии на кнопку — каждый раз
+  function speak(text, c, auto) {
+    if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return false;
+    const noVoice = () => { if (auto && warned.has(c)) return; warned.add(c); toastSafe(NO_VOICE); };
     try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text); u.lang = L[c] ? L[c].v : c; u.rate = 0.92;
-      const v = voiceFor(c); if (v) u.voice = v;
-      speechSynthesis.speak(u); return true;
+      if (speechSynthesis.getVoices().length) {                          // обычно голоса уже загружены — говорим сразу (iPhone требует этого)
+        const p = pickVoice(c);
+        if (!p) { noVoice(); return true; }
+        speakNow(text, c, p); return true;
+      }
+      // список голосов ещё не пришёл (первый запуск) — ждём его до 1,5 с
+      const go = () => { const p = pickVoice(c); if (p) speakNow(text, c, p); else noVoice(); };
+      let done = false; const once = () => { if (!done) { done = true; go(); } };
+      try { speechSynthesis.addEventListener('voiceschanged', once, { once: true }); } catch (_) {}
+      setTimeout(once, 1500);
+      return true;
     } catch (_) { return false; }
   }
   // Слушать речь: onText(промежуточный текст), → Promise<итоговый текст>
@@ -744,7 +771,7 @@
             const r = await translate(src, from, to);
             const m = { side, from, to, src, tr: r.text };
             S.chat.push(m); addHist({ from, to, src, tr: r.text }); draw();
-            if (S.auto) speak(r.text, to);
+            if (S.auto) speak(r.text, to, true);
           } catch (e) { draw(); ctx.toast(errText(e)); }
         };
         body.querySelectorAll('[data-s]').forEach(btn => btn.addEventListener('click', async () => {
