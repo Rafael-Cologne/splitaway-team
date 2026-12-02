@@ -482,13 +482,21 @@
     }
     const openUrl = url => window.open(url, '_blank', 'noopener');
     // Uber: официальная ссылка m.uber.com/ul/ — на телефоне откроет приложение с «Откуда» и «Куда»
-    // (или страницу установки). Uber-сайт на компьютере параметры не принимает — там копируем адрес.
+    // (или страницу установки). На компьютере — веб-версия m.uber.com/go с теми же точками
+    // (формат её адреса не документирован; Uber «притягивает» точку к ближайшему известному ему адресу).
     function uberLink(r) {
       const q = ['action=setPickup'];
       if (r.from) q.push(`pickup[latitude]=${r.from.lat}`, `pickup[longitude]=${r.from.lon}`, `pickup[nickname]=${enc(r.from.name)}`, `pickup[formatted_address]=${enc(r.from.address)}`);
       else q.push('pickup=my_location');
       if (r.to) q.push(`dropoff[latitude]=${r.to.lat}`, `dropoff[longitude]=${r.to.lon}`, `dropoff[nickname]=${enc(r.to.name)}`, `dropoff[formatted_address]=${enc(r.to.address)}`);
       return 'https://m.uber.com/ul/?' + q.join('&');
+    }
+    function uberWeb(r) {
+      const pt = p => JSON.stringify({ addressLine1: p.name, addressLine2: p.address.slice(p.name.length).replace(/^,\s*/, ''), id: '', source: 'SEARCH', latitude: p.lat, longitude: p.lon, provider: 'uber_places' });
+      const q = [];
+      if (r.from) q.push('pickup=' + enc(pt(r.from)));          // «Моё местоположение» — Uber спросит сам
+      if (r.to) q.push('drop%5B0%5D=' + enc(pt(r.to)));
+      return 'https://m.uber.com/go/' + (r.to ? 'product-selection' : 'home') + (q.length ? '?' + q.join('&') : '');
     }
     // Bolt не публикует ссылку с маршрутом: копируем адрес и открываем приложение
     // (Android — само приложение или Google Play, iPhone — App Store, компьютер — сайт).
@@ -499,8 +507,8 @@
     }
     const RIDE_APPS = [
       { id: 'uber', name: 'Uber', bg: '#000', fg: '#fff',
-        sub: () => isPhone() ? 'Откроется с маршрутом — цена в приложении' : 'Адрес скопируется — вставьте его в поле «Куда»',
-        open: r => { if (isPhone()) openUrl(uberLink(r)); else { copyTo(r); openUrl('https://m.uber.com/'); } } },
+        sub: () => 'Откроется с маршрутом — цена в приложении',
+        open: r => openUrl(isPhone() ? uberLink(r) : uberWeb(r)) },
       { id: 'bolt', name: 'Bolt', bg: '#34d186', fg: '#fff',
         sub: () => 'Адрес скопируется — вставьте его в поле «Куда»',
         open: r => { copyTo(r); openUrl(boltUrl()); } }
