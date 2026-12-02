@@ -466,21 +466,45 @@
       const d = ll(S.to) || (S.to && S.to.name) || '';
       return 'https://www.google.com/maps/dir/?api=1' + (o ? '&origin=' + encodeURIComponent(o) : '') + '&destination=' + encodeURIComponent(d) + '&travelmode=' + (mode || 'transit');
     }
-    function uber() {
+    // ---------- такси: «Откуда» и «Куда» передаём в приложение, чтобы не вводить заново ----------
+    // Новый сервис = одна запись в RIDE_APPS: подпись и open(route), где route — точки с координатами и адресом.
+    const addrOf = p => p ? [p.name, p.sub].filter(Boolean).join(', ') : '';
+    const ptOf = p => p && !p.gps && p.lat != null ? { lat: +p.lat, lon: +p.lon, name: p.name || '', address: addrOf(p) } : null;
+    const route = () => ({ from: ptOf(S.from), to: ptOf(S.to) });        // from = null → «моё местоположение» в самом приложении
+    const isPhone = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const isAndroid = () => /android/i.test(navigator.userAgent);
+    const tr = t => (window.STModuleUI ? STModuleUI.translate(t) : t);
+    const enc = encodeURIComponent;
+    // Адрес «Куда» в буфер обмена — для сервисов, которые не принимают маршрут ссылкой (и для Uber на компьютере)
+    function copyTo(r) {
+      const text = r.to ? r.to.address : '';
+      if (text && navigator.clipboard) navigator.clipboard.writeText(text).then(() => ctx.toast(tr('Адрес скопирован — вставьте его в поле «Куда»'))).catch(() => {});
+    }
+    const openUrl = url => window.open(url, '_blank', 'noopener');
+    // Uber: официальная ссылка m.uber.com/ul/ — на телефоне откроет приложение с «Откуда» и «Куда»
+    // (или страницу установки). Uber-сайт на компьютере параметры не принимает — там копируем адрес.
+    function uberLink(r) {
       const q = ['action=setPickup'];
-      if (S.from && !S.from.gps && S.from.lat != null) q.push('pickup[latitude]=' + S.from.lat, 'pickup[longitude]=' + S.from.lon, 'pickup[nickname]=' + encodeURIComponent(S.from.name || ''));
+      if (r.from) q.push(`pickup[latitude]=${r.from.lat}`, `pickup[longitude]=${r.from.lon}`, `pickup[nickname]=${enc(r.from.name)}`, `pickup[formatted_address]=${enc(r.from.address)}`);
       else q.push('pickup=my_location');
-      if (S.to && S.to.lat != null) q.push('dropoff[latitude]=' + S.to.lat, 'dropoff[longitude]=' + S.to.lon, 'dropoff[nickname]=' + encodeURIComponent(S.to.name || ''));
+      if (r.to) q.push(`dropoff[latitude]=${r.to.lat}`, `dropoff[longitude]=${r.to.lon}`, `dropoff[nickname]=${enc(r.to.name)}`, `dropoff[formatted_address]=${enc(r.to.address)}`);
       return 'https://m.uber.com/ul/?' + q.join('&');
     }
-    function bolt() {
-      const addr = S.to ? [S.to.name, S.to.sub].filter(Boolean).join(', ') : '';
-      if (addr && navigator.clipboard) navigator.clipboard.writeText(addr).then(() => ctx.toast('Адрес «' + S.to.name + '» скопирован — вставьте его в Bolt в поле «Куда»')).catch(() => {});
-      const ua = navigator.userAgent;
-      const url = /android/i.test(ua) ? 'https://play.google.com/store/apps/details?id=ee.mtakso.client'
-        : /iphone|ipad|ipod/i.test(ua) ? 'https://apps.apple.com/app/id675033630' : 'https://bolt.eu/ru-ru/rides/';
-      window.open(url, '_blank', 'noopener');
+    // Bolt не публикует ссылку с маршрутом: копируем адрес и открываем приложение
+    // (Android — само приложение или Google Play, iPhone — App Store, компьютер — сайт).
+    function boltUrl() {
+      const ua = navigator.userAgent, store = 'https://play.google.com/store/apps/details?id=ee.mtakso.client';
+      return isAndroid() ? `intent://#Intent;package=ee.mtakso.client;S.browser_fallback_url=${enc(store)};end`
+        : /iphone|ipad|ipod/i.test(ua) ? 'https://apps.apple.com/app/id675033630' : 'https://bolt.eu/';
     }
+    const RIDE_APPS = [
+      { id: 'uber', name: 'Uber', bg: '#000', fg: '#fff',
+        sub: () => isPhone() ? 'Откроется с маршрутом — цена в приложении' : 'Адрес скопируется — вставьте его в поле «Куда»',
+        open: r => { if (isPhone()) openUrl(uberLink(r)); else { copyTo(r); openUrl('https://m.uber.com/'); } } },
+      { id: 'bolt', name: 'Bolt', bg: '#34d186', fg: '#fff',
+        sub: () => 'Адрес скопируется — вставьте его в поле «Куда»',
+        open: r => { copyTo(r); openUrl(boltUrl()); } }
+    ];
 
     // ---------- карточка маршрута ----------
     function legsRow(it) {
@@ -579,8 +603,7 @@
             ${S.res || S.busy || S.err ? `<div class="tr-h"><i data-lucide="tram-front"></i>Общественный транспорт</div>${res}` : ''}
             ${ready ? `
               <div class="tr-h"><i data-lucide="car-taxi-front"></i>Такси</div>
-              <a class="tr-opt" href="${esc(uber())}" target="_blank" rel="noopener"><span class="tr-logo" style="background:#000;color:#fff">Uber</span><span><b>Uber</b><small>Откроется с маршрутом — цена в приложении</small></span><i data-lucide="external-link"></i></a>
-              <button class="tr-opt" type="button" data-a="bolt"><span class="tr-logo" style="background:#34d186;color:#fff">Bolt</span><span><b>Bolt</b><small>Адрес скопируется — вставьте его в поле «Куда»</small></span><i data-lucide="external-link"></i></button>
+              ${RIDE_APPS.map(x => `<button class="tr-opt" type="button" data-ride="${x.id}"><span class="tr-logo" style="background:${x.bg};color:${x.fg}">${esc(x.name)}</span><span><b>${esc(x.name)}</b><small>${x.sub()}</small></span><i data-lucide="external-link"></i></button>`).join('')}
               <div class="tr-h"><i data-lucide="map"></i>В других приложениях</div>
               <a class="tr-opt" href="${esc(gmaps('transit'))}" target="_blank" rel="noopener"><span class="tr-logo" style="background:#e8f0fe;color:#1a73e8"><i data-lucide="map"></i></span><span><b>Google Maps</b><small>Общественный транспорт</small></span><i data-lucide="external-link"></i></a>` : ''}
             ${S.res ? '<div class="tr-note">Расписание: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a> (открытые данные перевозчиков) · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>' : ''}`;
@@ -596,7 +619,7 @@
           body.querySelector('[data-a="go"]').addEventListener('click', () => search(screen));
           body.querySelector('[data-a="retry"]')?.addEventListener('click', () => search(screen));
           body.querySelector('[data-a="pickfrom"]')?.addEventListener('click', () => pointSheet('from', p => { S.from = p; S.res = null; S.err = ''; keep(); screen.refresh(); if (S.to) search(screen); }));
-          body.querySelector('[data-a="bolt"]')?.addEventListener('click', bolt);
+          body.querySelectorAll('[data-ride]').forEach(b => b.addEventListener('click', () => { const x = RIDE_APPS.find(a => a.id === b.dataset.ride); if (x) x.open(route()); }));
           body.querySelectorAll('[data-it]').forEach(b => b.addEventListener('click', () => openDetail(S.res.list[+b.dataset.it])));
         }
       });
