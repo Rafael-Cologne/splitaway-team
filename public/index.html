@@ -548,6 +548,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
       <div style="display:flex;align-items:center;gap:9px"><button class="btn btn-g btn-sm btn-ic" onclick="returnToFirstRunSetup()"><i data-lucide="arrow-left" style="width:15px;height:15px"></i></button><div style="font-size:1.05rem;font-weight:700" data-i18n="btn_back">Назад</div></div>
       <div class="iw"><label class="il" data-i18n="label_trip_name">Название поездки</label><input class="inp" id="ct-name"></div>
       <div class="iw"><label class="il" data-i18n="label_destination">Направление</label><input class="inp" id="ct-dest" data-i18n-attr="placeholder" data-i18n="placeholder_destination" placeholder="Город, страна" oninput="suggestTripCurrency()"></div>
+      <div class="iw"><label class="il" data-i18n="label_trip_dates_optional">Даты поездки (необязательно)</label><div style="display:flex;gap:8px"><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_start">Начало</span><input class="inp" id="ct-start" type="date"></label><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_end">Конец</span><input class="inp" id="ct-end" type="date"></label></div></div>
       <div class="iw"><label class="il" for="ct-currency" data-i18n="primary_currency_label">Основная валюта</label><select class="inp" id="ct-currency" style="width:100%" required onchange="this.dataset.currencyManual='1'"></select></div>
       <div class="iw"><label class="il" for="ct-secondary-currency" data-i18n="secondary_currency_label">Дополнительная валюта (необязательно)</label><select class="inp" id="ct-secondary-currency" style="width:100%"></select></div>
       <div class="iw"><label class="il" data-i18n="label_treasury_amount">Общая касса</label><input class="inp" id="ct-cash" type="text" inputmode="decimal" data-money placeholder="0" min="0"></div>
@@ -727,6 +728,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
         <div class="card" style="display:flex;flex-direction:column;gap:13px" id="set-trip-form">
           <div class="iw"><label class="il" data-i18n="label_trip_name_field">Название</label><input class="inp" id="set-name"></div>
           <div class="iw"><label class="il" data-i18n="label_destination_field">Направление</label><input class="inp" id="set-dest"></div>
+          <div class="iw"><label class="il" data-i18n="label_trip_dates">Даты поездки</label><div style="display:flex;gap:8px"><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_start">Начало</span><input class="inp" id="set-start" type="date"></label><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_end">Конец</span><input class="inp" id="set-end" type="date"></label></div></div>
           <button class="btn btn-p btn-fw btn-sm" onclick="saveTripSettings()"><i data-lucide="save" style="width:13px;height:13px"></i> <span data-i18n="btn_save">Сохранить</span></button>
         </div>
       </div>
@@ -1152,6 +1154,35 @@ function isAdm(name){return name===S.adminName||(S.coAdmins||[]).includes(name);
 // isTripAdmin: true только если S.isAdmin И admin-token есть в localStorage.
 // Защищает от подмены S.isAdmin в памяти — участник не получит токен.
 function isTripAdmin(){return Boolean(S.isAdmin===true);}
+// Даты поездки — общие для всех участников (поля trips.start_date/end_date, миграция 028).
+// Пустые обе — дат нет. Ошибка → ключ перевода.
+function tripDatesError(start,end){
+  if(!start&&!end)return '';
+  if(!start||!end)return 'toast_trip_dates_both';
+  if(end<start)return 'toast_trip_dates_order';
+  if((new Date(end+'T12:00')-new Date(start+'T12:00'))/864e5>366)return 'toast_trip_dates_long';
+  return '';
+}
+// Сохранить даты в базе (только организатор). {ok} | {local} — база без миграции 028, даты остались на устройстве | {error}
+async function saveTripDates(start,end){
+  start=start||null;end=end||null;
+  const apply=()=>{S.trip.startDate=start;S.trip.endDate=end;save();window.STHub?.render?.();};
+  if(!USE_SUPABASE||!S.inviteToken){apply();return {local:true};}
+  try{
+    const sb=await getSupabase();if(!sb)return {error:'connection'};
+    const {data,error}=await sb.rpc('set_trip_dates',{p_invite_token:S.inviteToken,p_admin_token:S.adminToken||null,p_member_key:getMemberKey(),p_start:start,p_end:end});
+    if(error&&/set_trip_dates|PGRST202|does not exist|Could not find/i.test(String(error.message||error.code||'')+' '+(error.code||''))){apply();return {local:true};}
+    if(error||data?.error)return {error:data?.error||'connection'};
+    apply();return {ok:true};
+  }catch(e){console.warn('[dates]',e);return {error:'connection'};}
+}
+// Для модулей («Календарь», главная): STTripDates.get() → {start,end} | null
+window.STTripDates={
+  get:id=>S.trip&&(!id||S.trip.id===id)&&S.trip.startDate?{start:S.trip.startDate,end:S.trip.endDate||S.trip.startDate}:null,
+  canEdit:()=>isTripAdmin(),
+  set:(start,end)=>saveTripDates(start,end),
+  error:tripDatesError
+};
 
 let CT = {members:[]};
 // Clear every trip-specific field before creating or joining another trip.
@@ -1898,7 +1929,9 @@ async function createTrip(){
   const currency=document.getElementById('ct-currency').value;
   const secondaryCurrency=document.getElementById('ct-secondary-currency').value||null;
   const cash=parseFloat(document.getElementById('ct-cash').value)||0;
+  const startDate=document.getElementById('ct-start')?.value||'',endDate=document.getElementById('ct-end')?.value||'';
   if(!name||!admin){toast(t('toast_enter_name_and_trip'));return}
+  {const de=tripDatesError(startDate,endDate);if(de){toast(t(de));document.getElementById(startDate?'ct-end':'ct-start')?.focus();return}}
   if(!CURRENCIES.some(item=>item.code===currency)){
     toast(t('currency_choose'));
     document.getElementById('ct-currency').focus();
@@ -1924,7 +1957,7 @@ async function createTrip(){
   const adminTokenHash=await sha256hex(adminToken);
 
   resetTripScopedState();
-  S.trip={id:tripId,name,dest,currency,secondaryCurrency};
+  S.trip={id:tripId,name,dest,currency,secondaryCurrency,startDate:startDate||null,endDate:endDate||null};
   try{localStorage.setItem('sw_trip_start_cur_'+tripId,JSON.stringify({base:currency,extra:secondaryCurrency||null}))}catch{}
   setCurrency(currency);
   S.members=[...allMembers];
@@ -1962,6 +1995,8 @@ async function createTrip(){
         });
         if(claim.error||!claim.data?.member_key)throw claim.error||new Error('Admin member key unavailable');
         setMemberKey(claim.data.member_key);
+        // даты поездки — в базу, чтобы их увидели все участники (не мешаем созданию, если не вышло)
+        if(startDate){const r=await saveTripDates(startDate,endDate);if(r.error)toast(t('toast_trip_dates_failed'));else if(r.local)toast(t('toast_trip_dates_local'));}
       }
     }catch(e){
       console.warn('[SB] create_trip RPC error:',e.message||e);
@@ -4787,6 +4822,7 @@ function renderSettings(){
   if(leaveBtn)leaveBtn.style.display='';
   document.getElementById('set-name').value=S.trip?.name||'';
   document.getElementById('set-dest').value=S.trip?.dest||'';
+  {const a=document.getElementById('set-start'),b=document.getElementById('set-end');if(a&&b){a.value=S.trip?.startDate||'';b.value=S.trip?.endDate||'';a.disabled=b.disabled=!isTripAdmin();}}
   // Theme button state
   const isLight=document.documentElement.getAttribute('data-theme')==='light';
   const tBtn=document.getElementById('set-theme-btn');
@@ -5345,8 +5381,15 @@ function saveMember(){
   save();closeModal('m-add-mbr');renderAll();renderSettings();toast(t('toast_member_added'))
 }
 
-function saveTripSettings(){
+async function saveTripSettings(){
   if(!isTripAdmin()){toast(t('toast_admin_only'));return}
+  const startDate=document.getElementById('set-start')?.value||'',endDate=document.getElementById('set-end')?.value||'';
+  {const de=tripDatesError(startDate,endDate);if(de){toast(t(de));return}}
+  if((startDate||null)!==(S.trip.startDate||null)||(endDate||null)!==(S.trip.endDate||null)){
+    const r=await saveTripDates(startDate,endDate);
+    if(r.error){toast(t('toast_trip_dates_failed'));return}
+    if(r.local)toast(t('toast_trip_dates_local'));
+  }
   S.trip.name=document.getElementById('set-name').value.trim()||S.trip.name;
   S.trip.dest=document.getElementById('set-dest').value.trim();
   document.getElementById('app-trip-name').textContent=S.trip.name;
@@ -6755,8 +6798,14 @@ async function loadFromSupabase(tripId){
     const eRes={data:data.expenses},trRes={data:data.treasury};
     if(!tRes.data)return false;
     const _prevCur=S.trip&&S.trip.id===tRes.data.id?S.trip.currency:null;
+    let _prevDates=S.trip&&S.trip.id===tRes.data.id?{s:S.trip.startDate||null,e:S.trip.endDate||null}:null;
+    if(!_prevDates){try{const b=JSON.parse(localStorage.getItem('sw_'+tRes.data.id)||'null');_prevDates=b&&b.trip?{s:b.trip.startDate||null,e:b.trip.endDate||null}:null}catch(_){}}
+    let _dates=null;
+    if('start_date' in tRes.data)_dates={s:tRes.data.start_date||null,e:tRes.data.end_date||null};
+    else{try{const r=await sb.rpc('get_trip_dates',{p_trip_id:tripId,p_member_name:S.me,p_member_key:getMemberKey()});if(r.data?.ok)_dates={s:r.data.start_date||null,e:r.data.end_date||null}}catch(_){}}
+    if(!_dates)_dates=_prevDates||{s:null,e:null}; // база ещё без миграции 028 — оставляем даты этого устройства
     S.trip={id:tRes.data.id,name:tRes.data.name,dest:tRes.data.dest,currency:tRes.data.currency_code||null,
-      secondaryCurrency:tRes.data.secondary_currency_code||null};
+      secondaryCurrency:tRes.data.secondary_currency_code||null,startDate:_dates.s,endDate:_dates.e};
     if(_prevCur&&S.trip.currency&&_prevCur!==S.trip.currency&&!_currencyChangeBusy)
       setTimeout(()=>toast(t('currency_changed_remote').replace('{to}',S.trip.currency)),300);
     setCurrency(S.trip.currency||'EUR');
