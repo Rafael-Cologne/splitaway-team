@@ -200,6 +200,17 @@ function showExpensePayments(name){
   openModal('m-member-detail');
 }
 
+// Порядок внутри пары/семьи: мужчина, женщина, потом остальные (дети) в порядке добавления.
+// Однополая пара — по алфавиту. (Отдельной отметки «ребёнок» в данных нет.)
+function orderGroupMembers(names){
+  const gender=name=>S.members.find(member=>member.name===name)?.gender==='f'?'f':'m';
+  const abc=(a,b)=>String(a).localeCompare(String(b),undefined,{sensitivity:'base'});
+  const list=[...names];
+  if(list.length===2&&gender(list[0])===gender(list[1]))return list.sort(abc);
+  const man=list.find(name=>gender(name)==='m'),woman=list.find(name=>gender(name)==='f');
+  if(!man||!woman)return list.length===2?list.sort(abc):list;
+  return [man,woman,...list.filter(name=>name!==man&&name!==woman)];
+}
 // Пары/семьи при каждом входе свёрнуты; раскрытие помнится только до перезагрузки
 const participantOpenGroups=new Set();
 function renderMembersList(){
@@ -207,11 +218,13 @@ function renderMembersList(){
   const shares=calcExpenseShares();
   const ui=readParticipantGroupUi();const groupIds=new Set();
   const byMe=typeof byMeThenName==='function'?byMeThenName:(a,b)=>String(a).localeCompare(String(b));
-  const groups=S.groups.map((group,groupIndex)=>({group,groupIndex,members:group.members.filter(name=>S.members.some(member=>member.name===name)).sort(byMe)})).filter(entry=>entry.members.length);
+  const groups=S.groups.map((group,groupIndex)=>({group,groupIndex,members:group.members.filter(name=>S.members.some(member=>member.name===name))})).filter(entry=>entry.members.length);
+  groups.forEach(entry=>{entry.members=orderGroupMembers(entry.members)});
   const groupedNames=new Set(groups.flatMap(entry=>entry.members));
   S.members.filter(member=>!groupedNames.has(member.name)).forEach(member=>groups.push({group:null,groupIndex:null,members:[member.name]}));
   // Первым — тот, кто вошёл с этого устройства (или его пара/семья), дальше по алфавиту
-  groups.sort((a,b)=>byMe(a.members[0],b.members[0]));
+  const hasMe=entry=>entry.members.includes(S.me);
+  groups.sort((a,b)=>hasMe(a)!==hasMe(b)?(hasMe(a)?-1:1):byMe(a.members[0],b.members[0]));
   // Весь список развёрнут, пока участник сам его не свернёт
   const showAll=ui.all!==false;
   const visible=showAll?groups:groups.slice(0,2);
