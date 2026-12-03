@@ -177,28 +177,59 @@
   }
   // Название поездки как подсказка города («Белград», «TEST — Отпуск в Кёльне» → «Кёльне»)
   const tripPlace = trip => String((trip && (trip.destination || trip.name)) || '').replace(/^\s*test\s*[—–-]\s*/i, '').replace(/\d{4}/g, '').trim();
-  async function heroOf(b, trip) {
-    const P = window.STPlacePhoto; if (!P || b.photo) return null;
+  // Фото известных мест рядом (Wikidata: объекты с фото в радиусе, самые известные первыми) — запас,
+  // чтобы у разных броней в одном городе были разные картинки, а не одна и та же
+  // только места, которые можно узнать на фото: здания, храмы, музеи, площади, улицы, парки, мосты, памятники
+  // (не люди и не события; и не другие отели — чтобы не выдать чужой отель за свой)
+  const PLACE_TYPES = 'wd:Q41176 wd:Q16970 wd:Q33506 wd:Q16560 wd:Q57821 wd:Q22698 wd:Q174782 wd:Q4989906 wd:Q12280 wd:Q2977 wd:Q32815 wd:Q24354 wd:Q12518 wd:Q23413 wd:Q79007 wd:Q1418772 wd:Q179700 wd:Q483453 wd:Q811979 wd:Q570116 wd:Q1081138 wd:Q207694 wd:Q44539 wd:Q16917 wd:Q1440300 wd:Q3914 wd:Q31855 wd:Q1021645 wd:Q162875';
+  async function nearbyPhotos(g, km) {
+    if (!g) return [];
+    const k = 'st_bk_near_' + g.lat.toFixed(3) + '_' + g.lon.toFixed(3) + '_' + km;
+    try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 30 * 864e5) return c.u; } catch (_) {}
+    const q = 'SELECT ?img (MAX(?l) AS ?links) WHERE { SERVICE wikibase:around { ?item wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(' + g.lon + ' ' + g.lat + ')"^^geo:wktLiteral. bd:serviceParam wikibase:radius "' + km + '". } ?item wdt:P18 ?img; wikibase:sitelinks ?l; wdt:P31 ?c. VALUES ?c { ' + PLACE_TYPES + ' } } GROUP BY ?img ORDER BY DESC(?links) LIMIT 20';
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 9000);
+    try {
+      const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { signal: ctl.signal, headers: { Accept: 'application/sparql-results+json' } });
+      const j = r.ok ? await r.json() : null;
+      const u = ((j && j.results && j.results.bindings) || []).map(x => x.img.value)
+        .filter(x => !/\.svg$|map|karte|plan|flag|coat[ _%20]of|wappen|logo|sign|schild|diagram|interior|innen/i.test(decodeURIComponent(x)))
+        .map(x => x.replace(/^http:/, 'https:') + (x.includes('?') ? '&' : '?') + 'width=1200');
+      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), u })); } catch (_) {}
+      return u;
+    } catch (_) { return []; } finally { clearTimeout(tm); }
+  }
+  // Все подходящие картинки брони по порядку: сначала именно это место, потом его окрестности и город
+  async function heroCands(b, trip) {
+    const P = window.STPlacePhoto; if (!P || b.photo) return [];
     const url = r => (r && r.url && !r.flag ? r.url : null);
+    const out = []; const add = u => { if (u && !out.includes(u)) out.push(u); };
     if (b.cat === 'flight') {
       const T = await loadTools().catch(() => null), to = String(b.to || '').trim();
       let city = to.replace(/\s*\(.*\)\s*/, '');
       if (T && /^[A-Za-z]{3}$/.test(to)) { const db = await T.loadDb().catch(() => null); const a = db && db.byCode.get(to.toUpperCase()); if (a) city = T.cityShort(a); }
-      return city ? url(await P.photo(city, { prefer: 'banner', width: 1200 })) : null;
+      if (!city) return out;
+      add(url(await P.photo(city, { prefer: 'banner', width: 1200 })));
+      add(url(await P.photo(city, { width: 1200 })));
+      (await nearbyPhotos(await geocodeOnce(city), 3)).forEach(add);
+      return out;
     }
     // координаты места: по адресу, а если адреса нет (скриншот Expedia) — по названию + городу поездки
     const tp = tripPlace(trip);
     let g = b.place ? await geocodeOnce(b.place) : null;
     if (!g && b.title && b.cat !== 'transport') g = await geocodeOnce(b.title + (tp ? ', ' + tp : ''));
     const near = g ? { lat: g.lat, lon: g.lon } : null;
-    if (near && b.title) { const r = url(await P.photo(b.title, Object.assign({ width: 1200 }, near))); if (r) return r; }
-    if (near && b.title && b.cat !== 'transport') { const r = await hotelPhoto(b.title, near); if (r) return r; }
+    if (near && b.title) add(url(await P.photo(b.title, Object.assign({ width: 1200 }, near))));
+    if (near && b.title && b.cat !== 'transport' && !out.length) add(await hotelPhoto(b.title, near));
     const city = cityOfAddr(b.place) || (g && g.city) || '';
-    if (b.title && b.cat !== 'transport') { const r = await commonsPhoto(b.title, city); if (r) return r; }
-    // точного фото нет — узнаваемый вид города брони (а не случайная картинка курорта)
+    if (b.title && b.cat !== 'transport' && !out.length) add(await commonsPhoto(b.title, city));
+    // точного фото нет — узнаваемые места рядом и вид города (а не случайная картинка курорта)
+    (await nearbyPhotos(near, 1.5)).slice(0, 8).forEach(add);
     const c2 = city || tp;
-    return c2 ? url(await P.photo(c2, Object.assign({ prefer: 'banner', width: 1200 }, near || {}))) : null;
+    if (c2) { add(url(await P.photo(c2, Object.assign({ prefer: 'banner', width: 1200 }, near || {})))); add(url(await P.photo(c2, Object.assign({ width: 1200 }, near || {})))); }
+    return out;
   }
+  async function heroOf(b, trip) { return (await heroCands(b, trip))[0] || null; }
+  const photoFile = u => { try { return decodeURIComponent(String(u).replace(/[?#].*$/, '').split('/').pop()).toLowerCase().replace(/_/g, ' '); } catch (_) { return String(u); } };
   const hueOf = s => { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const fileSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' ' + tr('МБ') : Math.max(1, Math.round(b / 1024)) + ' ' + tr('КБ');
 
@@ -479,6 +510,26 @@
   STHub.registerService('bookings', ctx => {
     const store = ctx.store;
     let items = store.get('items', []);
+    // Картинки броней без повторов: у каждой брони своя, и не та же, что у карточки поездки
+    let heroMemo = { key: '', p: null };
+    function heroes() {
+      const sorted = [...items].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.time || '').localeCompare(String(b.time || '')));
+      const key = (ctx.trip && ctx.trip.id) + '|' + sorted.map(b => [b.id, b.cat, b.title, b.place, b.to, b.photo ? 1 : 0].join(':')).join(',');
+      if (heroMemo.key === key && heroMemo.p) return heroMemo.p;
+      heroMemo = { key, p: (async () => {
+        const used = new Set(), res = new Map();
+        try { const t = window.STPlacePhoto && ctx.trip ? await STPlacePhoto.forTrip(ctx.trip, {}) : null; JSON.stringify(t || '', (k, v) => { if (k === 'url' && typeof v === 'string') used.add(photoFile(v)); return v; }); } catch (_) {}
+        for (const b of sorted) {
+          if (b.photo) continue;
+          const cs = await heroCands(b, ctx.trip).catch(() => []);
+          const u = cs.find(x => !used.has(photoFile(x)));
+          if (u) { used.add(photoFile(u)); res.set(b.id, u); }
+        }
+        return res;
+      })() };
+      return heroMemo.p;
+    }
+    const heroFor = b => heroes().then(m => m.get(b.id) || null);
     const save = () => store.set('items', items);
     let filter = 'all';
     const tripCur = (ctx.trip && ctx.trip.currency) || 'EUR';
@@ -573,7 +624,7 @@
           // картинка в списке — та же, что в шапке брони (подставляется, когда найдена)
           body.querySelectorAll('[data-id]').forEach(row => {
             const b = items.find(x => x.id === row.dataset.id); if (!b || b.photo) return;
-            heroOf(b, ctx.trip).then(u => {
+            heroFor(b).then(u => {
               if (!u || !row.isConnected) return;
               const small = u.replace(/width=\d+/, 'width=400'), n = new Image();
               n.onload = () => { const old = row.querySelector('.bk-thumb, .bk-ic'); if (!old) return; const im = document.createElement('img'); im.className = 'bk-thumb'; im.alt = ''; im.src = small; old.replaceWith(im); };
@@ -733,7 +784,7 @@
           `;
           body.querySelectorAll('[data-edit]').forEach(x => x.addEventListener('click', () => openForm(b, () => openItem(b.id))));
           // заставка этой брони и логотип авиакомпании — подгружаются, когда найдены
-          heroOf(b, ctx.trip).then(u => { const im = body.querySelector('.bk-hero > img'); if (!u || !im || !im.isConnected) return; const n = new Image(); n.onload = () => { im.src = u; }; n.src = u; }).catch(() => {});
+          heroFor(b).then(u => { const im = body.querySelector('.bk-hero > img'); if (!u || !im || !im.isConnected) return; const n = new Image(); n.onload = () => { im.src = u; }; n.src = u; }).catch(() => {});
           if (b.cat === 'flight') airlineCode(b).then(code => {
             if (!code) return;
             const n = new Image(); n.alt = b.provider || code;
