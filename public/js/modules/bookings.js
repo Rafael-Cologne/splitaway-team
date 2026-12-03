@@ -1022,7 +1022,7 @@
         let found = [];
         if (res.cat === 'flight' && res.segments.length) {
           found = res.segments.map(s => ({ cat: 'flight', from: s.from, to: s.to, fromCity: s.fromCity, toCity: s.toCity, fromName: apName(s.from), toName: apName(s.to),
-            number: s.number, provider: s.provider, date: s.date, time: s.time, endDate: s.endDate || '', endTime: s.endTime, code: res.code, people: res.people, seats: res.seats,
+            number: s.number, provider: s.provider, date: s.date, time: s.time, endDate: s.endDate || (s.endTime ? s.date : ''), endTime: s.endTime, code: res.code, people: res.people, seats: res.seats,
             price: '', currency: '' }));
           // цена обычно общая на всю бронь: ставим на первый рейс, чтобы «Итого» было верным
           if (res.price) { found[0].price = res.price; found[0].currency = res.currency || tripCur; if (found.length > 1) found[0].note = 'Цена за все рейсы этой брони (' + found.length + ')'; }
