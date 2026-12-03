@@ -3030,7 +3030,19 @@ function toggleAvatarZoom(el,ev){
   z.onclick=e=>{e.stopPropagation();z.remove()};
   document.body.appendChild(z);
 }
-addEventListener('scroll',()=>document.getElementById('av-zoom')?.remove(),true);
+function closeAvatarZoom(){document.getElementById('av-zoom')?.remove()}
+// Увеличенное фото закрывается при прокрутке, при нажатии в любом другом месте
+// (свернуть пару, перейти на другую вкладку), при смене экрана и уходе из приложения
+addEventListener('scroll',closeAvatarZoom,true);
+addEventListener('resize',closeAvatarZoom);
+addEventListener('popstate',closeAvatarZoom);
+addEventListener('hashchange',closeAvatarZoom);
+document.addEventListener('visibilitychange',closeAvatarZoom);
+document.addEventListener('pointerdown',e=>{
+  const z=document.getElementById('av-zoom');if(!z)return;
+  if(e.target===z||(z._src&&z._src.contains(e.target)))return;
+  closeAvatarZoom();
+},true);
 function renderAEModal(){
   // Payer buttons + treasury button
   const pp=document.getElementById('ae-payer');

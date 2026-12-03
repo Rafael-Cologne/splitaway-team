@@ -215,6 +215,7 @@ function orderGroupMembers(names){
 const participantOpenGroups=new Set();
 function renderMembersList(){
   const list=document.getElementById('d-members');if(!list)return;
+  if(typeof closeAvatarZoom==='function')closeAvatarZoom();
   const shares=calcExpenseShares();
   const ui=readParticipantGroupUi();const groupIds=new Set();
   const byMe=typeof byMeThenName==='function'?byMeThenName:(a,b)=>String(a).localeCompare(String(b));
@@ -261,6 +262,7 @@ function renderMembersList(){
     const id=button.dataset.groupId;
     const detail=button.closest('.participant-group')?.querySelector('.participant-details');
     if(!detail)return;
+    if(typeof closeAvatarZoom==='function')closeAvatarZoom();
     const expanded=button.getAttribute('aria-expanded')!=='true';
     button.setAttribute('aria-expanded',String(expanded));button.querySelector('.participant-chevron').textContent=expanded?'⌄':'›';detail.hidden=!expanded;
     if(expanded)participantOpenGroups.add(id);else participantOpenGroups.delete(id);
