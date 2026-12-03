@@ -243,6 +243,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
 .av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex-shrink:0}
 .av-lg{width:44px;height:44px;font-size:1rem}
 .av-md{width:36px;height:36px;font-size:0.85rem}
+@keyframes avZoomIn{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
 .av-sm{width:28px;height:28px;font-size:0.7rem}
 
 /* BADGE */
@@ -3009,6 +3010,27 @@ function delExp(id){
 // =======================================================
 // ADD EXPENSE MODAL
 // =======================================================
+// Порядок участников: сначала тот, кто вошёл с этого устройства, дальше по алфавиту
+function byMeThenName(a,b){
+  if(a===S.me)return -1;if(b===S.me)return 1;
+  return String(a).localeCompare(String(b),undefined,{sensitivity:'base'});
+}
+function membersMeFirst(){return [...(S.members||[])].sort((a,b)=>byMeThenName(a.name,b.name))}
+// Фото участника: нажатие увеличивает примерно в 2 раза, повторное нажатие закрывает
+function toggleAvatarZoom(el,ev){
+  if(ev){ev.stopPropagation();ev.preventDefault()}
+  const old=document.getElementById('av-zoom');
+  if(old){const same=old._src===el;old.remove();if(same)return}
+  const bg=el&&getComputedStyle(el).backgroundImage;if(!bg||bg==='none')return;
+  const r=el.getBoundingClientRect(),size=Math.round(Math.max(r.width,36)*2.2);
+  const z=document.createElement('div');z.id='av-zoom';z._src=el;
+  const left=Math.min(Math.max(8,r.left+r.width/2-size/2),innerWidth-size-8);
+  const top=Math.min(Math.max(8,r.top+r.height/2-size/2),innerHeight-size-8);
+  z.style.cssText=`position:fixed;left:${left}px;top:${top}px;width:${size}px;height:${size}px;border-radius:50%;z-index:9999;cursor:zoom-out;box-shadow:0 8px 28px rgba(0,0,0,0.45),0 0 0 3px var(--bg);background-image:${bg};background-size:cover;background-position:center;animation:avZoomIn .15s ease-out`;
+  z.onclick=e=>{e.stopPropagation();z.remove()};
+  document.body.appendChild(z);
+}
+addEventListener('scroll',()=>document.getElementById('av-zoom')?.remove(),true);
 function renderAEModal(){
   // Payer buttons + treasury button
   const pp=document.getElementById('ae-payer');
@@ -3019,7 +3041,7 @@ function renderAEModal(){
         <span style="color:var(--green);font-weight:600;font-size:0.8rem">${t('label_treasury_source')} (${fm(remaining)})</span>
       </div>`
     :'';
-  if(pp)pp.innerHTML=S.members.map(m=>{
+  if(pp)pp.innerHTML=membersMeFirst().map(m=>{
     return `<div class="wp ${m.name===S.me?'on':''}" data-payer="${escHtml(m.name)}" onclick="selPayer(this,this.dataset.payer)">
       <div class="av av-sm" style="background:${ac(m.name)};${avPhoto(m.name)}">${escHtml(m.name[0]||'?')}</div>
       <span style="color:${ac(m.name)};font-weight:600">${escHtml(m.name)}</span>
@@ -3032,7 +3054,7 @@ function renderAEModal(){
 function renderAEParticipants(){
   const ap=document.getElementById('ae-participants');
   if(!ap)return;
-  ap.innerHTML=S.members.map(m=>{
+  ap.innerHTML=membersMeFirst().map(m=>{
     const u=units(m.name);
     return `<label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:7px;border-radius:var(--rxs)">
       <input type="checkbox" class="ae-check" value="${escHtml(m.name)}" style="accent-color:var(--accent);width:15px;height:15px" onchange="renderAEPairOptions()">
