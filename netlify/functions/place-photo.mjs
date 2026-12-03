@@ -3,7 +3,7 @@
 // 2) его фото из тегов wikimedia_commons / image;
 // 3) иначе — главное фото с официального сайта (og:image), как превью ссылки в мессенджере.
 // Запрос содержит только название места и координаты — без данных поездки и участников.
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const UA = 'Useaway/1.0 (travel app; https://useaway-team.netlify.app)';
 const GENERIC = new Set(['hotel', 'hotels', 'the', 'and', 'und', 'der', 'die', 'das', 'de', 'la', 'le', 'du', 'des', 'by', 'of', 'am', 'an', 'im', 'in',
   'resort', 'spa', 'apartments', 'apartment', 'hostel', 'city', 'centre', 'center', 'boutique', 'design', 'suites', 'suite', 'house', 'inn', 'garni']);
@@ -55,14 +55,20 @@ export default async function handler(request) {
   const out = (url, source) => Response.json({ url, source }, { headers: headers(!!url) });
   try {
     const query = `[out:json][timeout:8];nwr(around:800,${lat.toFixed(5)},${lon.toFixed(5)})["name"]["tourism"];out tags center 80;`;
-    const r = await fetch(OVERPASS, { method: 'POST', signal: ctl.signal, headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(query) });
-    const els = r.ok ? ((await r.json()).elements || []) : [];
+    let els = null;
+    for (const ep of OVERPASS) {
+      try {
+        const r = await fetch(ep, { method: 'POST', signal: ctl.signal, headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: 'data=' + encodeURIComponent(query) });
+        if (r.ok) { els = (await r.json()).elements || []; break; }
+      } catch (_) { if (ctl.signal.aborted) break; }
+    }
+    if (!els) return Response.json({ url: null, source: 'osm_unavailable' }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
     const want = keyTokens(name);
     const best = els.map(e => {
       const t = e.tags || {}; const names = [t.name, t['name:en'], t['name:de'], t['name:ru'], t['name:sr-Latn'], t['name:sr'], t.alt_name, t.brand].filter(Boolean);
       return { t, s: Math.max(0, ...names.map(n => score(want, n))) };
     }).filter(x => x.s >= 0.75).sort((a, b) => b.s - a.s)[0];
-    if (!best) return out(null, 'not_found');
+    if (!best) return out(null, 'not_found:' + els.length);
     const t = best.t;
     if (t.wikimedia_commons && /^File:/i.test(t.wikimedia_commons)) return out(commons(t.wikimedia_commons), 'osm_commons');
     const img = t.image && safeHttpUrl(t.image);
