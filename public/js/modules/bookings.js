@@ -432,6 +432,10 @@
     .bk-review{display:flex;gap:14px;padding:14px;background:var(--bk-soft);border-color:transparent}
     .bk-review b{display:block;font-weight:800;margin-bottom:3px}
     .bk-review span{font-size:.84rem;color:var(--t2);line-height:1.4}
+    .bk-next{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px dashed var(--bk-line,var(--b1));cursor:default}
+    .bk-next-row{display:flex;gap:12px;align-items:center}.bk-next-row>svg,.bk-next-row>i{width:20px;height:20px;color:var(--ac2,#6c63ff);flex:none}
+    .bk-next-row b{display:block;font-weight:800;font-size:.86rem}.bk-next-row span,.bk-next-row small{display:block;font-size:.82rem;color:var(--t2)}
+    .bk-next-note{font-size:.76rem;color:var(--t3,var(--t2))}
     .bk-prog{height:8px;border-radius:8px;background:var(--hub-soft);overflow:hidden}
     .bk-prog i{display:block;height:100%;width:6%;background:var(--bk-grad);border-radius:8px;transition:width .3s}
     .bk-apopt{display:flex;align-items:center;gap:14px;padding:12px 14px}
@@ -859,10 +863,19 @@
           const fl = draft.cat === 'flight';
           const curs = [...new Set([tripCur, ...CURRENCIES, draft.currency].filter(Boolean))];
           const statusSel = `<div class="bk-f"><i data-lucide="badge-check"></i><select id="b-status">${Object.entries(STATUS).map(([k, s]) => `<option value="${k}"${draft.status === k ? ' selected' : ''}>${s.full}</option>`).join('')}</select></div>`;
+          // Остальные брони из того же файла (обратный рейс и т. п.) — видно сразу, что они не потерялись
+          const rest = (o.review && o.review.rest) || [];
+          const nextCard = rest.length ? `<div class="bk-card bk-next">${rest.map(n => {
+            const back = n.cat === 'flight' && draft.cat === 'flight' && n.from && n.from === draft.to && n.to === draft.from;
+            const lbl = back ? 'Обратный рейс' : n.cat === 'flight' ? 'Следующий рейс' : 'Следующая бронь';
+            return `<div class="bk-next-row"><i data-lucide="${n.cat === 'flight' ? 'plane' : 'calendar'}"></i><div><b>${lbl}</b>
+              <span translate="no">${esc(n.cat === 'flight' ? (n.from || '') + ' → ' + (n.to || '') : (n.title || ''))}${n.number ? ' · ' + esc(n.number) : ''}</span>
+              <small translate="no">${n.date ? esc(dayName(n.date)) : ''}${n.time ? ', ' + esc(n.time) : ''}</small></div></div>`; }).join('')}
+            <span class="bk-next-note">Откроется для проверки после сохранения этой брони.</span></div>` : '';
           body.innerHTML = `
             ${o.review ? `<div class="bk-card bk-review"><span class="bk-ic"><i data-lucide="sparkles"></i></span><div>
                 <b>${o.review.total > 1 ? '<span translate="no">' + esc(tr('Бронь')) + ' ' + o.review.idx + '/' + o.review.total + ' · </span>' : ''}<span>Проверьте данные</span></b>
-                <span>Заполнено из файла «${esc(o.review.name)}». Поля в фиолетовой рамке найдены автоматически. Исправьте, если нужно, и нажмите «Всё верно».</span></div></div>`
+                <span><span>Заполнено из файла:</span> «${esc(o.review.name)}». <span>Поля в фиолетовой рамке найдены автоматически. Исправьте, если нужно, и сохраните.</span></span></div></div>${nextCard}`
               : `<button class="bk-card bk-upload" type="button" data-a="import"><span class="bk-ic"><i data-lucide="file-up"></i></span>
                 <span class="bk-txt"><b>Загрузить подтверждение брони</b><span class="bk-sub" style="white-space:normal">PDF или фото билета — приложение заполнит бронь само</span></span><i data-lucide="chevron-right" class="bk-go"></i></button>
                 <input type="file" id="b-import" accept="application/pdf,image/*" hidden>`}
@@ -1088,7 +1101,7 @@
         const name = file.name || 'бронь';
         const run = i => {
           openForm(list[i], i === 0 ? back : openList, {
-            review: { file, name, kind, idx: i + 1, total: list.length },
+            review: { file, name, kind, idx: i + 1, total: list.length, rest: list.slice(i + 1) },
             next: () => { if (i + 1 < list.length) { run(i + 1); return true; } return false; }
           });
         };
