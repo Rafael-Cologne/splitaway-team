@@ -326,6 +326,25 @@
       if (/(gate|flugsteig|выход|porte|puerta)[ \t]*:?[ \t]*$/i.test(before) || /^(gate|seat|zone|terminal|sitz\S*|row|seq\S*|выход|место)$/i.test(headerOf(r.index))) continue;
       flights.push({ idx: r.index, num: al + r[2], code: al });
     }
+    // Рейс названием авиакомпании: «Wizz Air 4091», «Lufthansa 1132» (Expedia, Outlook-превью)
+    {
+      // одно имя у нескольких кодов (Wizz Air: W6, W9, 5W) → основной код из ICAO-списка
+      const main = new Set(Object.values(ICAO)), byName = new Map();
+      Object.entries(db.airlines || {}).forEach(([c, n]) => { const k = norm(n); if (k.length >= 4 && (!byName.has(k) || main.has(c))) byName.set(k, c); });
+      const reAlName = /(\p{L}[\p{L}&.'-]*(?: \p{L}[\p{L}&.'-]*){0,3}) (\d{1,4})(?![\p{L}\d:.,])/gu;
+      while ((r = reAlName.exec(text))) {
+        if (/^(19|20)\d\d$/.test(r[2])) continue;
+        const words = r[1].split(' ');
+        for (let k = Math.min(4, words.length); k >= 1; k--) {
+          const nm = words.slice(-k).join(' '), c = byName.get(norm(nm));
+          if (!c) continue;
+          const idx = r.index + r[1].length - nm.length;
+          if (!flights.some(f => Math.abs(f.idx - idx) < 30)) flights.push({ idx, num: c + r[2], code: c });
+          break;
+        }
+      }
+      flights.sort((a, b) => a.idx - b.idx);
+    }
     const flightWords = /(flug|flight|рейс|vuelo|\bvol\b|volo|boarding|bordkarte|посадочн|airline|fluggesellschaft|abflug|departure|вылет|terminal)/i.test(lower);
     const uniqFl = () => new Set(flights.map(f => f.num)).size;
     const isFlight = codes.length >= 2 && (flights.length > 0 || flightWords);
@@ -348,7 +367,7 @@
     res.boarding = res.cat === 'flight' && /(boarding ?pass|bordkarte|посадочный талон|tarjeta de embarque|carte d'embarquement|carta d'imbarco)/i.test(lower);
 
     // Номер брони
-    const reCodeKw = /(buchungs(?:code|nummer|referenz|bestätigung)|reservierungs(?:code|nummer)|booking (?:reference|code|number|ref\.?|id)|confirmation (?:number|code|no\.?)|bestätigungs(?:nummer|code)|\bpnr\b|record locator|filekey|reservation (?:number|code|no\.?)|код бронирования|номер (?:бронирования|брони|заказа)|localizador|r[ée]f[ée]rence(?: de r[ée]servation)?|codice (?:di )?prenotazione|auftragsnummer|bestellnummer|order (?:reference|number|no\.?|id)|booking number|numero (?:d'?)?ordine|n[º°o]\.? de pedido|itinerary(?: number| no\.?)?|num.ro de r.servation|n.mero de (?:confirmaci.n|reserva)|confirmation)\s*(?:\((?:pnr|code)\)\s*)?(?:(?:no\.?|nr\.?|n[°º]\.?|#|:|-)\s*){0,2}(?:\n\s*)?(\d{3,5}(?:[ .\-]\d{3,5}){1,4}(?![\d.])|[A-Z0-9][A-Z0-9-]{4,13})/i;
+    const reCodeKw = /(best[äa]tigung der (?:fluglinie|fluggesellschaft|airline)|airline (?:confirmation|reference|booking reference|record locator)(?: code| number)?|confirmation de la compagnie|подтверждение авиакомпании|buchungs(?:code|nummer|referenz|bestätigung)|reservierungs(?:code|nummer)|booking (?:reference|code|number|ref\.?|id)|confirmation (?:number|code|no\.?)|bestätigungs(?:nummer|code)|\bpnr\b|record locator|filekey|reservation (?:number|code|no\.?)|код бронирования|номер (?:бронирования|брони|заказа)|localizador|r[ée]f[ée]rence(?: de r[ée]servation)?|codice (?:di )?prenotazione|auftragsnummer|bestellnummer|order (?:reference|number|no\.?|id)|booking number|numero (?:d'?)?ordine|n[º°o]\.? de pedido|itinerary(?: number| no\.?)?|num.ro de r.servation|n.mero de (?:confirmaci.n|reserva)|confirmation)\s*(?:\((?:pnr|code)\)\s*)?(?:(?:no\.?|nr\.?|n[°º]\.?|#|:|-)\s*){0,2}(?:\n\s*)?(\d{3,5}(?:[ .\-]\d{3,5}){1,4}(?![\d.])|[A-Z0-9][A-Z0-9-]{4,13})/i;
     const reCodeAll = new RegExp(reCodeKw.source, 'gi'); let bc;
     while ((bc = reCodeAll.exec(text))) {
       let v = bc[2].replace(/[ .](?=\d)/g, ''); if (/^\d{3,5}(?:-\d{3,5})+$/.test(v)) v = v.replace(/-/g, ''); // «4123.567.890», «#3104-552-987»
@@ -480,6 +499,39 @@
           }
           if (s) segs.push(s);
         });
+      }
+      // Блоки «маршрут … дата, время – время» (Expedia, скриншоты писем): номер рейса бывает не у каждого
+      // рейса (обрезан на скриншоте) — тогда рейсов больше, чем номеров. Каждый блок — отдельный рейс.
+      {
+        const anchors = [];
+        dates.forEach(d => {
+          const e = d.idx + d.len;
+          const t1 = times.find(t => t.idx > e && t.idx <= e + 25 && !/\n/.test(text.slice(e, t.idx)));
+          const t2 = t1 && times.find(t => t.idx > t1.idx && t.idx <= t1.idx + 40);
+          if (t1 && t2 && !anchors.some(a => a.d.iso === d.iso && a.t1 === t1.t)) anchors.push({ d, t1: t1.t, t2: t2.t, end: t2.idx });
+        });
+        if (anchors.length >= 2 && anchors.length > segs.length) {
+          const lineEndA = i => { const e = text.indexOf('\n', i); return e < 0 ? text.length : e; };
+          const firstTwo = (a, b) => { const o = []; codes.filter(c => c.idx >= a && c.idx < b).forEach(c => { if (!o.includes(c.code)) o.push(c.code); }); return o; };
+          const aSegs = [];
+          anchors.forEach((a, i) => {
+            const from = i ? lineEndA(anchors[i - 1].end) : 0, to = a.d.idx;
+            let cs = firstTwo(from, to);
+            if (cs.length < 2) cs = firstTwo(lineEndA(a.end), anchors[i + 1] ? anchors[i + 1].d.idx : text.length);
+            if (cs.length < 2) return;
+            const fl = flights.find(f => f.idx >= from && f.idx < (anchors[i + 1] ? anchors[i + 1].d.idx : text.length) && (f.idx < to || i === anchors.length - 1));
+            const sg = { from: cs[0], to: cs[1], number: fl ? fl.num : '', date: a.d.iso, time: a.t1, endTime: a.t2 };
+            if (sg.endTime < sg.time) sg.endDate = addDay(sg.date, 1);
+            sg.provider = sg.number ? airlineOf(db, sg.number) : '';
+            aSegs.push(sg);
+          });
+          if (aSegs.length > segs.length) {
+            // рейс без номера: авиакомпания та же, что у остальных рейсов брони
+            const provs = [...new Set(aSegs.map(x => x.provider).filter(Boolean))];
+            if (provs.length === 1) aSegs.forEach(x => { if (!x.provider) x.provider = provs[0]; });
+            segs.length = 0; aSegs.forEach(x => segs.push(x));
+          }
+        }
       }
       if (!segs.length) {
         // «London Gatwick (LGW) to Nice (NCE)»

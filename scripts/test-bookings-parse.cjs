@@ -77,5 +77,9 @@ check('Booking.com Berlin — фото, распознанный текст (OCR
   cat: 'stay', title: 'Hotel NH Collection Berlin Mitte Friedrichstrasse', place: 'Friedrichstraße 96, 10117 Berlin, Deutschland',
   date: '2026-11-17', time: '15:00', endDate: '2026-12-01', endTime: '12:00', code: '564327891047', note: 'PIN-код: 7359',
   people: '2 взрослых', price: 2268, currency: 'EUR', provider: 'Booking.com' });
+check('Expedia, скриншот письма Outlook (DE): два рейса, у первого номер обрезан', "23:34 Ra al [ 82)\n\n< Expedia Reisebestätigung - Fr., 4. Dez...\n\nDortmund, Germany (DTM)\nnach Belgrade, Serbia (BEG-\nNikola Tesla)\n\n° Bestätigung der Fluglinie:\nQNK8VM (Wizz Air)\n* Economy (Y)\n\n° Fr., 4. Dez., 14:45 Uhr - 16:50\nUhr\n\n° Flugdauer: 2h 5m\nX Belgrade (BEG) -\nDortmund (DTM)\n\nWizz Air 4091 11:55 Uhr -\nBelgrade, Serbia (BEG-Nikola\nTesla) nach Dortmund,\nGermany (DTM)\n\n° Bestätigung der Fluglinie:\nQNK8VM (Wizz Air)\n* Economy (Y)\n\n° Mo., 7. Dez., 11:55 Uhr -14:10\nUhr\n\n° Flugdauer: 2h 15m\n\nAv Antworten & WW mh oa. &\n\nIll O <\n", {
+  cat: 'flight', 'segments.length': 2, code: 'QNK8VM',
+  'segments.0.from': 'DTM', 'segments.0.to': 'BEG', 'segments.0.date': '2026-12-04', 'segments.0.time': '14:45', 'segments.0.endTime': '16:50', 'segments.0.provider': 'Wizz Air',
+  'segments.1.from': 'BEG', 'segments.1.to': 'DTM', 'segments.1.date': '2026-12-07', 'segments.1.time': '11:55', 'segments.1.endTime': '14:10', 'segments.1.number': 'W64091', 'segments.1.provider': 'Wizz Air' });
 console.log(fail ? `\n${fail} тест(ов) не прошли` : '\nВсе тесты прошли');
 process.exit(fail ? 1 : 0);
