@@ -266,16 +266,24 @@
     if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return false;
     const noVoice = () => { if (auto && warned.has(c)) return; warned.add(c); toastSafe(NO_VOICE); };
     try {
-      if (speechSynthesis.getVoices().length) {                          // обычно голоса уже загружены — говорим сразу (iPhone требует этого)
+      const own = voiceFor(c);
+      if (own) { speakNow(text, c, { v: own, c }); return true; }
+      // Голоса языка нет в списке. Android (Chrome, Samsung Internet) часто не перечисляет все голоса,
+      // но читает язык, если указать его код, — поэтому сначала просто пробуем (так работало раньше).
+      // Если движок отказал (ошибка или речь не началась) — близкий язык, а если и его нет — подсказка.
+      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.lang = L[c] ? L[c].v : c; u.rate = 0.92;
+      let started = false, settled = false;
+      const fallback = () => {
+        if (started || settled) return; settled = true;
+        try { speechSynthesis.cancel(); } catch (_) {}
         const p = pickVoice(c);
-        if (!p) { noVoice(); return true; }
-        speakNow(text, c, p); return true;
-      }
-      // список голосов ещё не пришёл (первый запуск) — ждём его до 1,5 с
-      const go = () => { const p = pickVoice(c); if (p) speakNow(text, c, p); else noVoice(); };
-      let done = false; const once = () => { if (!done) { done = true; go(); } };
-      try { speechSynthesis.addEventListener('voiceschanged', once, { once: true }); } catch (_) {}
-      setTimeout(once, 1500);
+        if (p && p.c !== c) speakNow(text, c, p); else noVoice();
+      };
+      u.onstart = () => { started = true; };
+      u.onerror = e => { if (e && (e.error === 'interrupted' || e.error === 'canceled')) return; fallback(); };
+      speechSynthesis.speak(u);
+      setTimeout(() => { if (!started && !speechSynthesis.speaking) fallback(); }, 2500);
       return true;
     } catch (_) { return false; }
   }
