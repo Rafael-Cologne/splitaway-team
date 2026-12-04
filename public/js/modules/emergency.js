@@ -21,7 +21,8 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ui = value => window.STModuleUI?.translate(value) || value;
   const icons = el => { if (typeof initializeIcons === 'function') initializeIcons(el); };
-  const regionName = cc => { try { return new Intl.DisplayNames(['ru'], { type: 'region' }).of(cc.toUpperCase()); } catch (_) { return cc.toUpperCase(); } };
+  const uiLang = () => (typeof getLang === 'function' ? getLang() : 'ru') || 'ru';
+  const regionName = cc => { try { return new Intl.DisplayNames([uiLang(), 'ru'], { type: 'region' }).of(cc.toUpperCase()); } catch (_) { return cc.toUpperCase(); } };
   const flagEmoji = cc => cc && cc.length === 2 ? String.fromCodePoint(...cc.toUpperCase().split('').map(c => 127397 + c.charCodeAt(0))) : '';
   const tel = v => 'tel:' + String(v).replace(/[^\d+]/g, '');
 
@@ -74,24 +75,32 @@
   STHub.addStyles(ID, `
     #pg-module[data-module="em-home"] .hub-title-row{display:none}
     #pg-module[data-module="em-home"] .mod-wrap{padding-top:0}
-    .em-hero{position:relative;margin:0 -16px;height:calc(330px + var(--st,0px));background:#1b2350 url(${IMG}hero.webp) center top/cover no-repeat;overflow:hidden}
+    /* главная «Экстренно» занимает ровно один экран: шапка, SOS и плитки растут вместе с высотой экрана,
+       остаток места делится поровну над плитками и над «Моя информация» */
+    #pg-module[data-module="em-home"] .mod-wrap{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
+    #pg-module[data-module="em-home"] .mod-body{min-height:calc(100vh - env(safe-area-inset-bottom,0px) - 16px);min-height:calc(100dvh - env(safe-area-inset-bottom,0px) - 16px)}
+    #pg-module[data-module="em-home"] .em-hero{flex:1 1 auto;min-height:calc(150px + var(--st,0px));max-height:calc(clamp(310px, 33dvh, 380px) + var(--st,0px))}
+    #pg-module[data-module="em-home"] .em-sos,#pg-module[data-module="em-home"] .em-me{flex:0 0 auto}
+    #pg-module[data-module="em-home"] .em-grid{flex:2 1 auto;max-height:clamp(310px, 36dvh, 400px)}
+    #pg-module[data-module="em-home"] .em-grid,#pg-module[data-module="em-home"] .em-me{margin-top:auto}
+    .em-hero{position:relative;margin:0 -16px;height:calc(clamp(150px, 24vh, 220px) + var(--st,0px));height:calc(clamp(150px, 24dvh, 220px) + var(--st,0px));background:#1b2350 url(${IMG}hero.webp) center 30%/cover no-repeat;overflow:hidden}
     .em-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,18,60,.15) 0%,rgba(30,30,90,.18) 45%,rgba(238,237,251,0) 70%,var(--bg) 100%)}
     .em-hero-btn{position:absolute;top:calc(14px + var(--st,0px));z-index:2;width:44px;height:44px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
     .em-hero-btn svg{width:28px;height:28px;stroke-width:2}
-    .em-hero-t{position:absolute;left:0;right:0;top:46%;z-index:2;text-align:center;color:#fff}
-    .em-hero-t h1{margin:0;font-size:2.15rem;font-weight:800;letter-spacing:-.01em;text-shadow:0 2px 14px rgba(0,0,20,.45)}
-    .em-hero-t p{margin:6px 0 0;font-size:1rem;opacity:.95;text-shadow:0 1px 8px rgba(0,0,20,.45)}
-    .em-sos{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin:-62px 2px 4px;min-height:104px;border-radius:999px;text-decoration:none;color:#fff;
+    .em-hero-t{position:absolute;left:0;right:0;top:calc(40% + var(--st,0px) / 2);z-index:2;text-align:center;color:#fff}
+    .em-hero-t h1{margin:0;font-size:1.7rem;font-weight:800;letter-spacing:-.01em;text-shadow:0 2px 14px rgba(0,0,20,.45)}
+    .em-hero-t p{margin:3px 0 0;font-size:.88rem;opacity:.95;text-shadow:0 1px 8px rgba(0,0,20,.45)}
+    .em-sos{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin:-44px 2px 2px;min-height:clamp(82px, 11dvh, 104px);border-radius:999px;text-decoration:none;color:#fff;
       background:radial-gradient(120% 140% at 50% 0%,#ff5a55 0%,#e5262c 55%,#c81622 100%);box-shadow:0 14px 30px rgba(220,30,40,.38),inset 0 2px 0 rgba(255,255,255,.35),inset 0 -6px 14px rgba(120,0,10,.25);border:3px solid rgba(255,255,255,.55)}
-    .em-sos .l1{display:flex;align-items:center;gap:14px;font-size:2.1rem;font-weight:800;letter-spacing:.02em}
-    .em-sos .l1 svg{width:38px;height:38px;fill:#fff;stroke:#fff}
-    .em-sos .l2{font-size:1.05rem;font-weight:600;opacity:.95}
-    .em-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-    .em-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:110px;padding:12px 8px;border-radius:22px;border:1px solid var(--hub-card-b);background:var(--hub-card);box-shadow:var(--hub-shadow);font:inherit;color:var(--text);cursor:pointer;text-align:center}
-    .em-tile img{width:46px;height:46px;object-fit:contain}
-    .em-tile b{font-size:.95rem;font-weight:700;line-height:1.2}
-    .em-me{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:22px;border:1px solid var(--hub-card-b);background:var(--hub-card);box-shadow:var(--hub-shadow);font:inherit;color:var(--text);cursor:pointer;text-align:left}
-    .em-me img{width:44px;height:44px;object-fit:contain;flex-shrink:0}
+    .em-sos .l1{display:flex;align-items:center;gap:12px;font-size:1.75rem;font-weight:800;letter-spacing:.02em}
+    .em-sos .l1 svg{width:30px;height:30px;fill:#fff;stroke:#fff}
+    .em-sos .l2{font-size:.92rem;font-weight:600;opacity:.95}
+    .em-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:10px}
+    .em-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:92px;padding:10px 4px;border-radius:20px;border:1px solid var(--hub-card-b);background:var(--hub-card);box-shadow:var(--hub-shadow);font:inherit;color:var(--text);cursor:pointer;text-align:center}
+    .em-tile img{width:clamp(38px, 6.5dvh, 56px);height:clamp(38px, 6.5dvh, 56px);object-fit:contain}
+    .em-tile b{font-size:.8rem;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+    .em-me{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border-radius:20px;border:1px solid var(--hub-card-b);background:var(--hub-card);box-shadow:var(--hub-shadow);font:inherit;color:var(--text);cursor:pointer;text-align:left}
+    .em-me img{width:38px;height:38px;object-fit:contain;flex-shrink:0}
     .em-me span{flex:1;min-width:0}
     .em-me b{display:block;font-size:1rem;font-weight:800}
     .em-me small{display:block;font-size:.8rem;color:var(--t2);margin-top:2px}
@@ -131,6 +140,12 @@
     .em-card h3{margin:0 0 6px;font-size:1rem;font-weight:800}
     .em-loc b{display:block;font-size:1.3rem;font-weight:800;font-variant-numeric:tabular-nums}
     .em-loc small{display:block;color:var(--t2);font-size:.84rem;margin-top:4px;line-height:1.4}
+    /* адрес крупно и раздельно: сверху как на месте, ниже — перевод */
+    .em-addr-box{margin-top:10px;border-radius:14px;background:rgba(106,77,244,.06);border:1px solid rgba(106,77,244,.14);padding:10px 12px}
+    .em-addr-lbl{display:block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--t2)}
+    .em-addr-lbl2{margin-top:10px;padding-top:10px;border-top:1px dashed rgba(106,77,244,.3)}
+    .em-loc .em-addr{display:block;color:var(--text);font-size:1.2rem;font-weight:800;line-height:1.3;margin-top:2px;overflow-wrap:anywhere}
+    .em-loc .em-addr-tr{display:block;color:var(--text);font-size:1.1rem;font-weight:600;line-height:1.3;margin-top:2px;overflow-wrap:anywhere}
     .em-btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
     .em-btns .st-btn{flex:1;min-width:130px;text-decoration:none}
     .em-pl{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--hub-card-b)}
@@ -192,6 +207,16 @@
     return el;
   }
   function say(text, lang) { try { const u = new SpeechSynthesisUtterance(text); u.lang = VOICE[lang] || 'en-GB'; u.rate = .9; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) {} }
+  // язык приложения и простой определитель алфавита (латиница / кириллица / греческий / прочее)
+  const appLang = () => (typeof getLang === 'function' ? getLang() : 'ru') || 'ru';
+  const appSample = () => ({ ru: 'а', el: 'α' })[appLang()] || 'a';
+  const scriptOf = t => /[\u0400-\u04FF]/.test(t) ? 'cyr' : /[\u0370-\u03FF]/.test(t) ? 'greek' : /[\u0590-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/.test(t) ? 'other' : 'latin';
+  async function translateText(text, from, to) {
+    const j = await getJSON('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=' + from + '|' + to, 8000);
+    const out = j && j.responseData && j.responseData.translatedText;
+    if (!out || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(out)) throw new Error('no translation');
+    return out;
+  }
   async function getJSON(url, ms, opts) {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms || 10000);
     try { const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts || {})); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); }
@@ -249,11 +274,24 @@
       S.locErr = ''; S.loc = { busy: true }; screen.refresh();
       navigator.geolocation.getCurrentPosition(async p => {
         S.loc = { lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy) }; screen.refresh();
+        // Адрес двумя строками: сверху — как он написан в этой стране (его можно продиктовать
+        // или показать местным), снизу — на языке приложения.
         try {
-          const j = await getJSON(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=ru&zoom=18&addressdetails=1&lat=${S.loc.lat}&lon=${S.loc.lon}`, 9000);
-          const a = j.address || {};
-          S.loc.addr = [a.road && (a.road + (a.house_number ? ' ' + a.house_number : '')), a.postcode && a.city ? a.postcode + ' ' + a.city : (a.city || a.town || a.village)].filter(Boolean).join(', ') || j.display_name;
-          if (a.country_code) S.ccGps = a.country_code.toUpperCase();
+          const loc = S.loc;
+          const rev = l => getJSON(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=${l}&zoom=18&addressdetails=1&lat=${loc.lat}&lon=${loc.lon}`, 9000);
+          const fmtAddr = j => { const a = j.address || {}; const city = a.city || a.town || a.village || a.municipality;
+            return [a.road && (a.road + (a.house_number ? ' ' + a.house_number : '')), a.postcode && city ? a.postcode + ' ' + city : city].filter(Boolean).join(', ') || j.display_name || ''; };
+          // «xx» — несуществующий язык: Nominatim отдаёт местные названия (тег name)
+          const [jo, jt] = await Promise.all([rev('xx'), rev(appLang()).catch(() => null)]);
+          loc.addr = fmtAddr(jo);
+          const cc = (jo.address && jo.address.country_code || '').toUpperCase();
+          if (cc) S.ccGps = cc;
+          // улицы в OSM обычно без перевода: если название улицы в чужом алфавите — переводим его (MyMemory, бесплатно)
+          const src = LANG[cc] || 'en';
+          if (jt && jt.address && jt.address.road && src !== appLang() && scriptOf(jt.address.road) !== scriptOf(appSample()))
+            jt.address.road = await translateText(jt.address.road, src, appLang()).catch(() => jt.address.road);
+          const tr = jt ? fmtAddr(jt) : '';
+          loc.addrTr = tr && tr !== loc.addr ? tr : '';
         } catch (_) {}
         screen.refresh(); if (screen.near) nearby(screen);
       }, () => { S.loc = null; S.locErr = 'Не получилось определить место — разрешите доступ к геолокации в настройках телефона'; screen.refresh(); },
@@ -293,16 +331,43 @@
       } catch (_) { S.emb = { err: true, homes: list }; }
       screen.refresh();
     }
+    // Разговорные названия стран для поиска («Америка» → США и т. п.)
+    // + официальные названия на всех 10 языках приложения, поэтому поиск одинаково работает на любом языке
+    const COUNTRY_ALIASES = {
+      US: 'америка сша штаты usa us america amerika amérique américa eeuu eua ameryka αμερική ηπα abd',
+      GB: 'англия британия великобритания uk england britain großbritannien inglaterra angleterre inghilterra anglia αγγλία βρετανία ingiltere britanya',
+      AE: 'оаэ эмираты дубай uae emirates dubai vae eau emiratos émirats emirati zea εαε ντουμπάι bae dubaj',
+      NL: 'голландия holland holanda hollande olanda holandia ολλανδία hollanda', KR: 'корея korea südkorea corea corée κορέα kore', KP: 'кндр',
+      CZ: 'чехия czechia tschechien chequia tchéquie cechia czechy τσεχία çekya', RU: 'рф russia russland rusia russie rosja ρωσία rusya',
+      TR: 'türkiye turkey türkei turquía turquie turchia turcja τουρκία', GR: 'hellas ellada griechenland grecia grèce grécia grecja ελλάδα yunanistan',
+      BY: 'белоруссия', MD: 'молдавия', CN: 'кнр', CI: 'кот-д’ивуар берег слоновой кости ivory coast', MK: 'македония macedonia'
+    };
+    const ALL_LANGS = ['ru', 'en', 'de', 'es', 'fr', 'pt', 'it', 'pl', 'el', 'tr'];
+    const keyCache = {};
+    const countryKeys = c => keyCache[c] || (keyCache[c] = [COUNTRY_ALIASES[c] || '', c,
+      ...ALL_LANGS.map(l => { try { return new Intl.DisplayNames([l], { type: 'region' }).of(c); } catch (_) { return ''; } })].join(' ').toLowerCase());
     function countrySheet(onDone, multi) {
       const sel = new Set(multi ? citizenships() : []);
       const codes = multi ? COUNTRIES : Object.keys(N);
-      const list = codes.map(c => [c, regionName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'ru'));
+      const list = codes.map(c => [c, regionName(c)]).sort((a, b) => a[1].localeCompare(b[1], uiLang()));
       sheet(multi ? 'Гражданство' : 'Страна, где я сейчас', `<input class="st-input" id="em-cq" placeholder="Найти страну" style="margin:6px 0 8px">
-        <div style="max-height:min(52vh,440px);overflow-y:auto;display:flex;flex-direction:column;gap:6px" id="em-cl">
+        <div style="height:min(52vh,440px);overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-start;gap:6px" id="em-cl">
           ${!multi ? '<button class="em-ph" type="button" data-c=""><b>Определять автоматически</b><small>По месту поездки и GPS</small></button>' : ''}
-          ${list.map(([c, n]) => `<button class="em-ph" type="button" data-c="${c}" data-n="${esc(n.toLowerCase())}"${sel.has(c) ? ' style="border-color:#5b4bd6;background:rgba(106,77,244,.08)"' : ''}><b>${flagImg(c)}${esc(n)}</b></button>`).join('')}</div>
+          ${list.map(([c, n]) => `<button class="em-ph" type="button" data-c="${c}" data-n="${esc(n.toLowerCase())}" data-k="${esc(countryKeys(c))}"${sel.has(c) ? ' style="border-color:#5b4bd6;background:rgba(106,77,244,.08)"' : ''}><b>${flagImg(c)}${esc(n)}</b></button>`).join('')}</div>
         ${multi ? '<button class="st-btn st-btn-fw" type="button" data-a="ok" style="margin-top:10px">Готово</button>' : ''}`, (root, close) => {
-        root.querySelector('#em-cq').addEventListener('input', e => { const v = e.target.value.trim().toLowerCase(); root.querySelectorAll('[data-n]').forEach(b => { b.style.display = !v || b.dataset.n.includes(v) ? '' : 'none'; }); });
+        // Поиск страны только по началу слов: сначала названия, которые начинаются с введённых букв (по алфавиту),
+        // затем те, где с них начинается другое слово («Босния и Герцеговина») или другое название («Америка» → США)
+        const cl = root.querySelector('#em-cl'), items = [...cl.querySelectorAll('[data-n]')];
+        const norm = t => String(t).toLowerCase().replace(/ё/g, 'е').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ß/g, 'ss').trim();
+        root.querySelector('#em-cq').addEventListener('input', e => {
+          const v = norm(e.target.value);
+          const words = t => norm(t).split(/[\s\-–—(),.’']+/).filter(Boolean);
+          const hit = t => { const w = words(t); const q = v.split(/\s+/); return q.every(part => w.some(x => x.startsWith(part))); };
+          const rank = b => { const n = norm(b.dataset.n); return !v ? 0 : n.startsWith(v) ? 0 : hit(n) ? 1 : hit(n + ' ' + (b.dataset.k || '')) ? 2 : -1; };
+          items.map((b, i) => [b, rank(b), i]).sort((a, b) => (a[1] < 0) - (b[1] < 0) || a[1] - b[1] || a[2] - b[2])
+            .forEach(([b, r]) => { b.style.display = r < 0 ? 'none' : ''; cl.appendChild(b); });
+          cl.scrollTop = 0;
+        });
         root.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => {
           if (!multi) { close(); onDone(b.dataset.c || null); return; }
           const c = b.dataset.c; sel.has(c) ? sel.delete(c) : sel.add(c);
@@ -331,7 +396,7 @@
     const bindPhrases = body => body.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => phraseFull(b.dataset.p === 'al' ? 'al' : +b.dataset.p)));
     const locCard = (screen, withShare) => {
       const l = S.loc;
-      return `<div class="em-card em-loc">${l && l.busy ? '<small>Определяю местоположение…</small>' : l ? `<b>${l.lat.toFixed(5)}, ${l.lon.toFixed(5)}</b><small>${l.addr ? esc(l.addr) + '<br>' : ''}точность ± ${l.acc} м — продиктуйте диспетчеру</small>`
+      return `<div class="em-card em-loc">${l && l.busy ? '<small>Определяю местоположение…</small>' : l ? `<b>${l.lat.toFixed(5)}, ${l.lon.toFixed(5)}</b>${l.addr ? `<div class="em-addr-box"><span class="em-addr-lbl">Адрес на месте</span><span class="em-addr" dir="auto">${esc(l.addr)}</span>${l.addrTr ? `<span class="em-addr-lbl em-addr-lbl2">Перевод</span><span class="em-addr-tr" dir="auto">${esc(l.addrTr)}</span>` : ''}</div>` : ''}<small>точность ± ${l.acc} м — продиктуйте диспетчеру</small>`
         : `<small>${esc(S.locErr || 'Координаты определяются по GPS — работает и без интернета.')}</small>`}
         <div class="em-btns"><button class="st-btn" type="button" data-a="loc"><i data-lucide="locate"></i>${l && !l.busy ? 'Обновить' : 'Где я'}</button>
         ${withShare && l && l.lat != null ? '<button class="st-btn st-btn-g" type="button" data-a="share"><i data-lucide="send"></i>Отправить своё место</button>' : ''}</div></div>`;
