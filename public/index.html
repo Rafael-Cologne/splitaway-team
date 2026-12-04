@@ -5113,6 +5113,7 @@ function renderSettingMembers(){
         <span style="font-size:0.72rem;color:var(--t2);margin-left:6px">${m.gender==='f'?t('gender_f'):t('gender_m')}</span>
         ${isAdm(m.name)?'<span style="font-size:0.6rem;background:rgba(108,99,255,0.2);color:var(--ac2);padding:2px 6px;border-radius:4px;font-weight:700;margin-left:5px"><i data-lucide="shield-check" style="width:11px;height:11px;vertical-align:-1px"></i></span>':''}
         ${m.name===S.me?`<span style="font-size:0.65rem;background:var(--aglow);color:var(--ac2);padding:2px 6px;border-radius:4px;font-weight:600;margin-left:5px">${t('badge_you')}</span>`:''}
+        ${m.name!==S.me&&(m.claimed||m.claimed_device)?`<span title="${escHtml(t('badge_taken')||'')}" style="font-size:0.65rem;background:rgba(34,197,94,0.15);color:var(--green);padding:2px 6px;border-radius:4px;font-weight:600;margin-left:5px"><i data-lucide="smartphone" style="width:11px;height:11px;vertical-align:-1px"></i></span>`:''}
         ${S.groups.find(g=>g.members.includes(m.name))?`<span style="font-size:0.65rem;background:rgba(139,127,212,0.18);color:#8b7fd4;padding:2px 6px;border-radius:4px;font-weight:600;margin-left:5px">${S.groups.find(g=>g.members.includes(m.name)).type==='couple'?t('group_badge_couple'):t('group_badge_family')}</span>`:''}
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">
@@ -5125,7 +5126,7 @@ function renderSettingMembers(){
           onclick="toggleMemberAdmin(this.closest('[data-mname]').dataset.mname)" style="${isAdm(m.name)?'color:var(--amber)':''}">
           <i data-lucide="${isAdm(m.name)?'shield-off':'shield-check'}" style="width:13px;height:13px"></i>
         </button>`:''}
-        ${m.claimed_device&&m.name!==S.me?`<button class="btn btn-g btn-sm btn-ic" title="${t('extra_admin_free_device')}" onclick="adminFreeDevice(this.closest('[data-mname]').dataset.mname)" style="color:var(--amber)"><i data-lucide="lock-open" style="width:13px;height:13px"></i></button>`:''}
+        ${(m.claimed||m.claimed_device)&&m.name!==S.me?`<button class="btn btn-g btn-sm btn-ic" title="${t('extra_admin_free_device')}" onclick="adminFreeDevice(this.closest('[data-mname]').dataset.mname)" style="color:var(--amber)"><i data-lucide="lock-open" style="width:13px;height:13px"></i></button>`:''}
         <button class="btn btn-g btn-sm btn-ic" title="${t('title_rename')}" onclick="openRenameMember(this.closest('[data-mname]').dataset.mname)"><i data-lucide="pencil" style="width:13px;height:13px"></i></button>
         ${m.name!==S.me?`<button class="btn btn-g btn-sm btn-ic" title="${t('title_delete')}" onclick="removeMember(this.closest('[data-mname]').dataset.mname)"><i data-lucide="trash-2" style="width:13px;height:13px"></i></button>`:''}
       `:''}
@@ -5640,7 +5641,7 @@ async function adminFreeDevice(memberName){
     }
     // Обновляем локально
     const m=S.members.find(m=>m.name===memberName);
-    if(m)m.claimed_device=null;
+    if(m){m.claimed_device=null;m.claimed=false;}
     toast(t('extra_toast_free_device').replace('{name}',memberName));
     renderSettingMembers();
     initializeIcons();
@@ -6891,7 +6892,7 @@ async function loadFromSupabase(tripId){
     const adminList=(mRes.data||[]).filter(m=>m.is_admin).map(m=>m.name);
     S.adminName=adminList[0]||(mRes.data||[])[0]?.name||'';
     S.coAdmins=adminList.slice(1); // остальные admins — co-admins
-    S.members=(mRes.data||[]).map(m=>({name:m.name,gender:m.gender||'m',claimed_device:m.claimed_device||null,photo:validMemberPhoto(m.photo)}));
+    S.members=(mRes.data||[]).map(m=>({name:m.name,gender:m.gender||'m',claimed_device:m.claimed_device||null,claimed:!!(m.claimed||m.claimed_device),photo:validMemberPhoto(m.photo)}));
     S.groups=(gRes.data||[]).map(g=>({id:g.id,type:g.type,label:g.label,members:g.members||[],...(typeof g.together==='boolean'?{together:g.together}:{}),photo:validMemberPhoto(g.photo)}));
     S.expenses=(eRes.data||[]).map(e=>({
       id:e.id,name:e.name,amount:parseFloat(e.amount),
