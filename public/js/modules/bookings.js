@@ -177,27 +177,6 @@
   }
   // Название поездки как подсказка города («Белград», «TEST — Отпуск в Кёльне» → «Кёльне»)
   const tripPlace = trip => String((trip && (trip.destination || trip.name)) || '').replace(/^\s*test\s*[—–-]\s*/i, '').replace(/\d{4}/g, '').trim();
-  // Фото известных мест рядом (Wikidata: объекты с фото в радиусе, самые известные первыми) — запас,
-  // чтобы у разных броней в одном городе были разные картинки, а не одна и та же
-  // только места, которые можно узнать на фото: здания, храмы, музеи, площади, улицы, парки, мосты, памятники
-  // (не люди и не события; и не другие отели — чтобы не выдать чужой отель за свой)
-  const PLACE_TYPES = 'wd:Q41176 wd:Q16970 wd:Q33506 wd:Q16560 wd:Q57821 wd:Q22698 wd:Q174782 wd:Q4989906 wd:Q12280 wd:Q2977 wd:Q32815 wd:Q24354 wd:Q12518 wd:Q23413 wd:Q79007 wd:Q1418772 wd:Q179700 wd:Q483453 wd:Q811979 wd:Q570116 wd:Q1081138 wd:Q207694 wd:Q44539 wd:Q16917 wd:Q1440300 wd:Q3914 wd:Q31855 wd:Q1021645 wd:Q162875';
-  async function nearbyPhotos(g, km) {
-    if (!g) return [];
-    const k = 'st_bk_near_' + g.lat.toFixed(3) + '_' + g.lon.toFixed(3) + '_' + km;
-    try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 30 * 864e5) return c.u; } catch (_) {}
-    const q = 'SELECT ?img (MAX(?l) AS ?links) WHERE { SERVICE wikibase:around { ?item wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(' + g.lon + ' ' + g.lat + ')"^^geo:wktLiteral. bd:serviceParam wikibase:radius "' + km + '". } ?item wdt:P18 ?img; wikibase:sitelinks ?l; wdt:P31 ?c. VALUES ?c { ' + PLACE_TYPES + ' } } GROUP BY ?img ORDER BY DESC(?links) LIMIT 20';
-    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 9000);
-    try {
-      const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { signal: ctl.signal, headers: { Accept: 'application/sparql-results+json' } });
-      const j = r.ok ? await r.json() : null;
-      const u = ((j && j.results && j.results.bindings) || []).map(x => x.img.value)
-        .filter(x => !/\.svg$|map|karte|plan|flag|coat[ _%20]of|wappen|logo|sign|schild|diagram|interior|innen/i.test(decodeURIComponent(x)))
-        .map(x => x.replace(/^http:/, 'https:') + (x.includes('?') ? '&' : '?') + 'width=1200');
-      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), u })); } catch (_) {}
-      return u;
-    } catch (_) { return []; } finally { clearTimeout(tm); }
-  }
   // Главное фото аэропорта: объект Wikidata с этим IATA-кодом (P238) → его фото (P18)
   async function airportPhoto(code) {
     code = String(code || '').toUpperCase(); if (!/^[A-Z]{3}$/.test(code)) return null;
@@ -231,13 +210,10 @@
       const T = await loadTools().catch(() => null), to = String(b.to || '').trim();
       let city = to.replace(/\s*\(.*\)\s*/, '');
       if (T && /^[A-Za-z]{3}$/.test(to)) { const db = await T.loadDb().catch(() => null); const a = db && db.byCode.get(to.toUpperCase()); if (a) city = T.cityShort(a); }
-      // главное фото аэропорта прилёта, потом аэропорта вылета; дальше — город прилёта
+      // главное фото аэропорта прилёта (если занято другой бронью — аэропорта вылета);
+      // нет фото аэропорта в открытом доступе — нейтральная картинка перелёта (не город и не случайное место)
       add(await airportPhoto(to));
       add(await airportPhoto(b.from));
-      if (!city) return out;
-      add(url(await P.photo(city, { prefer: 'banner', width: 1200 })));
-      add(url(await P.photo(city, { width: 1200 })));
-      (await nearbyPhotos(await geocodeOnce(city), 3)).forEach(add);
       return out;
     }
     // координаты места: по адресу, а если адреса нет (скриншот Expedia) — по названию + городу поездки
@@ -249,10 +225,7 @@
     if (near && b.title && b.cat !== 'transport' && !out.length) add(await hotelPhoto(b.title, near));
     const city = cityOfAddr(b.place) || (g && g.city) || '';
     if (b.title && b.cat !== 'transport' && !out.length) add(await commonsPhoto(b.title, city));
-    // точного фото нет — узнаваемые места рядом и вид города (а не случайная картинка курорта)
-    (await nearbyPhotos(near, 1.5)).slice(0, 8).forEach(add);
-    const c2 = city || tp;
-    if (c2) { add(url(await P.photo(c2, Object.assign({ prefer: 'banner', width: 1200 }, near || {})))); add(url(await P.photo(c2, Object.assign({ width: 1200 }, near || {})))); }
+    // точного фото нет — нейтральная картинка категории (места рядом и вид города могут сбить с толку)
     return out;
   }
   async function heroOf(b, trip) { return (await heroCands(b, trip))[0] || null; }
