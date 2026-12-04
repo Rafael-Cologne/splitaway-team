@@ -255,11 +255,17 @@
   }
   const warned = new Set();
   const NO_VOICE = 'Нет голоса для этого языка на устройстве. Добавьте его: «Синтез речи» (Android), «Язык и регион» (Windows), «Устное содержимое» (iPhone).';
+  // «ru_RU» (старые Android) → «ru-RU»: с подчёркиванием Chrome на Android молча не читает
+  const bcp = x => String(x || '').replace(/_/g, '-');
+  // Chrome на Android теряет фразу, если speak() вызвать сразу после cancel() — даём движку 150 мс
+  function sayUtt(u) {
+    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(() => speechSynthesis.speak(u), 150); }
+    else speechSynthesis.speak(u);
+  }
   function speakNow(text, c, p) {
     const t = c === 'sr' && p.c !== 'sr' ? srLatin(text) : text;         // хорватский голос не читает кириллицу
-    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(t); u.voice = p.v; u.lang = p.v.lang; u.rate = 0.92;
-    speechSynthesis.speak(u);
+    const u = new SpeechSynthesisUtterance(t); u.voice = p.v; u.lang = bcp(p.v.lang) || (L[p.c] ? L[p.c].v : p.c); u.rate = 0.92;
+    sayUtt(u);
   }
   // auto — автоозвучка в «Разговоре»: про отсутствие голоса говорим один раз, при нажатии на кнопку — каждый раз
   function speak(text, c, auto) {
@@ -270,20 +276,19 @@
       if (own) { speakNow(text, c, { v: own, c }); return true; }
       // Голоса языка нет в списке. Android (Chrome, Samsung Internet) часто не перечисляет все голоса,
       // но читает язык, если указать его код, — поэтому сначала просто пробуем (так работало раньше).
-      // Если движок отказал (ошибка или речь не началась) — близкий язык, а если и его нет — подсказка.
-      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+      // Только если движок явно отказал — близкий язык, а если и его нет — подсказка.
       const u = new SpeechSynthesisUtterance(text); u.lang = L[c] ? L[c].v : c; u.rate = 0.92;
       let started = false, settled = false;
       const fallback = () => {
         if (started || settled) return; settled = true;
-        try { speechSynthesis.cancel(); } catch (_) {}
         const p = pickVoice(c);
-        if (p && p.c !== c) speakNow(text, c, p); else noVoice();
+        if (p && p.c !== c) { try { speechSynthesis.cancel(); } catch (_) {} setTimeout(() => speakNow(text, c, p), 150); } else noVoice();
       };
       u.onstart = () => { started = true; };
-      u.onerror = e => { if (e && (e.error === 'interrupted' || e.error === 'canceled')) return; fallback(); };
-      speechSynthesis.speak(u);
-      setTimeout(() => { if (!started && !speechSynthesis.speaking) fallback(); }, 2500);
+      u.onerror = e => { if (e && /interrupted|canceled/.test(e.error || '')) return; fallback(); };
+      sayUtt(u);
+      // речь так и не началась (движок молча пропустил язык) — проверяем позже, чтобы не оборвать медленный старт
+      setTimeout(() => { if (!started && !speechSynthesis.speaking && !speechSynthesis.pending) fallback(); }, 4000);
       return true;
     } catch (_) { return false; }
   }
