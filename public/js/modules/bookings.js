@@ -883,7 +883,7 @@
             };
             n.src = LOGO(code);
           }).catch(() => {});
-          body.querySelector('[data-map]')?.addEventListener('click', () => window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.place), '_blank'));
+          body.querySelector('[data-map]')?.addEventListener('click', () => window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.place) + '&hl=' + encodeURIComponent(LANG()), '_blank'));
           body.querySelector('[data-copy]')?.addEventListener('click', e => {
             const v = e.currentTarget.dataset.copy;
             (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => ctx.toast('Номер скопирован'), () => ctx.toast(v));
@@ -909,9 +909,14 @@
             if (!wasOpen) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
           });
           body.querySelector('[data-q="route"]').addEventListener('click', () => {
-            const dest = b.cat === 'flight' ? [b.from, b.fromCity, 'airport'].filter(Boolean).join(' ') : b.place;
+            // адреса нет (скриншот Expedia без адреса) — ведём по названию места и городу поездки:
+            // Google Карты сами находят «Nobel Design Hotel, Белград»
+            const tp = tripPlace(ctx.trip);
+            const dest = b.cat === 'flight' ? [b.from, b.fromCity, 'airport'].filter(Boolean).join(' ')
+              : (b.place || (b.title ? b.title + (tp && !String(b.title).toLowerCase().includes(tp.toLowerCase()) ? ', ' + tp : '') : ''));
             if (!dest) { ctx.toast('Добавьте адрес, чтобы построить маршрут'); return; }
-            window.open('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dest), '_blank');
+            // навигация на языке приложения (hl), на телефоне открывается приложение Google Карты
+            window.open('https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(dest) + '&hl=' + encodeURIComponent(LANG()), '_blank');
           });
           body.querySelector('[data-q="copy"]').addEventListener('click', () => {
             const v = b.code || b.number;
