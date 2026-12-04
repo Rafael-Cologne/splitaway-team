@@ -557,7 +557,85 @@
       return heroMemo.p;
     }
     const heroFor = b => heroes().then(m => m.get(b.id) || null);
-    const save = () => store.set('items', items);
+    // ---------- Синхронизация: брони общие для поездки (Supabase, миграция 029) ----------
+    // Локальная копия остаётся (работает без сети); изменения уходят в базу, при открытии — подтягиваются.
+    // shadow[id] — версия брони, которая уже есть в базе; up — файлы документов, уже загруженные в базу.
+    const SY = { shadow: store.get('sync', {}), up: new Set(store.get('upfiles', [])), off: false, busy: Promise.resolve(), timer: 0 };
+    const clean = b => { const o = Object.assign({}, b); delete o._auto; delete o.updatedAt; return JSON.stringify(o); };
+    const persistSync = () => { store.set('sync', SY.shadow); store.set('upfiles', [...SY.up]); };
+    async function rpc(fn, args) {
+      try {
+        const tok = typeof S !== 'undefined' && S ? S : null; /* global S, getMemberKey */
+        if (!ctx.trip || !tok || !tok.inviteToken) return { error: 'offline' };
+        const sb = await ctx.supabase(); if (!sb) return { error: 'connection' };
+        const { data, error } = await sb.rpc(fn, Object.assign({ p_invite_token: tok.inviteToken, p_admin_token: tok.adminToken || null,
+          p_member_key: typeof getMemberKey === 'function' ? getMemberKey() : null }, args || {}));
+        if (error) return { error: /PGRST202|Could not find|does not exist/i.test((error.code || '') + ' ' + (error.message || '')) ? 'no_migration' : 'connection' };
+        return data || {};
+      } catch (_) { return { error: 'connection' }; }
+    }
+    const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
+    async function pushAll() {
+      if (SY.off) return;
+      for (const b of items.slice()) {
+        const h = clean(b);
+        if (SY.shadow[b.id] !== h) {
+          const r = await rpc('save_trip_booking', { p_id: b.id, p_data: b });
+          if (r.error) { if (r.error === 'no_migration') SY.off = true; return; }
+          SY.shadow[b.id] = h; persistSync();
+        }
+        for (const d of b.docs || []) for (const f of d.files || []) {
+          if (SY.up.has(f.id)) continue;
+          const blob = await DB.get(f.id).catch(() => null); if (!blob) continue;
+          if (blob.size > 8 * 1048576) { SY.up.add(f.id); continue; } // больше 8 МБ — остаётся только на этом устройстве
+          const r = await rpc('put_booking_file', { p_id: f.id, p_booking_id: b.id, p_name: f.name || '', p_mime: f.type || blob.type || '', p_data_b64: await b64(blob) });
+          if (r.error) return;
+          SY.up.add(f.id); persistSync();
+        }
+      }
+      for (const id of Object.keys(SY.shadow)) if (!items.some(b => b.id === id)) {
+        const r = await rpc('delete_trip_booking', { p_id: id }); if (r.error) return;
+        delete SY.shadow[id]; persistSync();
+      }
+      const live = new Set(items.flatMap(b => (b.docs || []).flatMap(d => (d.files || []).map(f => f.id))));
+      for (const id of [...SY.up]) if (!live.has(id)) {
+        const r = await rpc('delete_booking_file', { p_id: id }); if (r.error) return;
+        SY.up.delete(id); persistSync();
+      }
+    }
+    async function pull() {
+      const r = await rpc('list_trip_bookings');
+      if (r.error || !r.ok) { if (r.error === 'no_migration') SY.off = true; return false; }
+      let changed = false;
+      const onServer = new Set();
+      for (const sv of r.bookings || []) {
+        onServer.add(sv.id);
+        const i = items.findIndex(b => b.id === sv.id), local = items[i];
+        if (sv.deleted) {
+          // удалили на другом устройстве: убираем, если здесь её после синхронизации не меняли
+          if (local && SY.shadow[sv.id] === clean(local)) { items.splice(i, 1); changed = true; delete SY.shadow[sv.id]; }
+          else if (!local) delete SY.shadow[sv.id];
+          continue;
+        }
+        const data = sv.data || {}; data.id = sv.id; const sh = clean(data);
+        if (!local) { items.push(data); SY.shadow[sv.id] = sh; changed = true; continue; }
+        const lh = clean(local);
+        if (lh === sh) SY.shadow[sv.id] = sh;
+        else if (SY.shadow[sv.id] === lh || +(data.updatedAt || 0) > +(local.updatedAt || 0)) { items[i] = data; SY.shadow[sv.id] = sh; changed = true; }
+      }
+      // в базе её нет (например, база очищена) — отправим заново
+      Object.keys(SY.shadow).forEach(id => { if (!onServer.has(id)) delete SY.shadow[id]; });
+      (r.files || []).forEach(f => SY.up.add(f.id));
+      persistSync();
+      if (changed) store.set('items', items);
+      return changed;
+    }
+    const syncSoon = () => { clearTimeout(SY.timer); SY.timer = setTimeout(() => { SY.busy = SY.busy.then(pushAll).catch(() => {}); }, 600); };
+    const save = () => {
+      items.forEach(b => { if (SY.shadow[b.id] !== clean(b)) b.updatedAt = Date.now(); });
+      store.set('items', items); syncSoon();
+    };
+    let view = 'list', listScreen = null;
     let filter = 'all';
     const tripCur = (ctx.trip && ctx.trip.currency) || 'EUR';
 
@@ -619,6 +697,7 @@
         title: 'Бронирования',
         action: { icon: 'plus', label: 'Добавить бронь', cls: 'bk-plus', onClick: () => openForm(null, openList) },
         render(body, screen) {
+          view = 'list'; listScreen = screen;
           const list = items.filter(b => filter === 'all' || b.cat === filter).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
           // группы: жильё — по периоду, остальное — по дню начала
           const groups = [];
@@ -741,7 +820,16 @@
     }
 
     async function getFile(f) {
-      const blob = await DB.get(f.id);
+      let blob = await DB.get(f.id).catch(() => null);
+      if (!blob) { // документ добавлен на другом устройстве — берём из базы и кладём сюда
+        const r = await rpc('get_booking_file', { p_id: f.id });
+        if (r && r.ok && r.data) {
+          const bin = atob(r.data), u8 = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          blob = new Blob([u8], { type: r.mime || f.type || 'application/octet-stream' });
+          DB.put(f.id, blob).catch(() => {}); SY.up.add(f.id); persistSync();
+        }
+      }
       if (!blob) throw new Error('нет файла');
       return blob;
     }
@@ -760,6 +848,7 @@
     }
 
     function openItem(id) {
+      view = 'item';
       const b = items.find(x => x.id === id);
       if (!b) { openList(); return; }
       ctx.openScreen({
@@ -943,6 +1032,7 @@
     // opts.review = { file, name, kind, idx, total } — проверка брони из загруженного файла
     // opts.next() — открыть следующую бронь из того же файла (если есть)
     function openForm(src, back, opts) {
+      view = 'form';
       const o = opts || {};
       const isNew = !src || !items.some(x => x.id === src.id);
       const draft = src ? Object.assign({}, src, { status: STATUS[src.status] ? src.status : 'confirmed' })
@@ -1258,5 +1348,11 @@
 
     openList();
     if (openFirst && items.some(b => b.id === openFirst)) openItem(openFirst);
+    // общие брони поездки: подтянуть из базы, потом отправить свои (в т. ч. добавленные до синхронизации)
+    SY.busy = pull().then(changed => {
+      const here = () => (document.getElementById('pg-module') || {}).dataset?.module === 'bookings';
+      if (changed && view === 'list' && listScreen && here()) { heroMemo = { key: '', p: null }; try { listScreen.refresh(); } catch (_) {} }
+      if (!changed && openFirst && view === 'list' && items.some(b => b.id === openFirst)) openItem(openFirst);
+    }).then(pushAll).catch(() => {});
   });
 })();
