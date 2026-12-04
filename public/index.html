@@ -2031,6 +2031,17 @@ async function renderPickList(){
 // ── ПРИСОЕДИНЕНИЕ ПО QR/ССЫЛКЕ — плавный flow без мигания формы ──
 async function handleWebJoin(tripId, token){
   tripId=tripId.trim().toUpperCase();
+  // Поездка уже есть на этом устройстве вместе с ключом участника (вошли по личному ключу или раньше) —
+  // ссылка-приглашение просто открывает её, а не просит снова выбрать имя («имя занято»).
+  try{
+    const have=JSON.parse(localStorage.getItem('sw_'+tripId)||'null');
+    if(have&&have.me&&localStorage.getItem('sw_mkey_'+tripId+'_'+have.me)){
+      if(token)localStorage.setItem('sw_invite_'+tripId,token);
+      localStorage.setItem('sw_last',tripId);
+      try{history.replaceState(null,'',location.pathname);}catch(_){}
+      location.reload();return;
+    }
+  }catch(_){}
   token=token||localStorage.getItem('sw_invite_'+tripId);
   showOb('ob-loading');
   document.getElementById('ob-loading-msg').textContent=t('ob_loading_msg');
@@ -2181,6 +2192,19 @@ async function pickName(name){
       if(error)throw error;
       if(!data?.ok){
         const code=data?.error||'';
+        // Имя закреплено за другим устройством, но у этого устройства есть ключ этого участника
+        // (вход по личному ключу) — входим по ключу, без повторного закрепления имени.
+        if(code==='name_taken'&&localStorage.getItem('sw_mkey_'+S.trip.id+'_'+name)){
+          S.me=name;
+          if(await loadFromSupabase(S.trip.id)){
+            S.meGender=S.members.find(m=>m.name===name)?.gender||'m';
+            S.isAdmin=isAdm(name);
+            const adm=localStorage.getItem('sw_admin_'+S.trip.id);if(adm&&!S.adminToken)S.adminToken=adm;
+            localStorage.setItem('sw_last',S.trip.id);
+            saveLocal();launch();return;
+          }
+          S.me=null;
+        }
         toast(code==='name_taken'?t('toast_name_taken'):
           code==='invalid_invite_token'||code==='member_not_found'?t('toast_trip_not_found_db'):
           t('toast_sync_failed'));
