@@ -198,6 +198,30 @@
       return u;
     } catch (_) { return []; } finally { clearTimeout(tm); }
   }
+  // Главное фото аэропорта: объект Wikidata с этим IATA-кодом (P238) → его фото (P18)
+  async function airportPhoto(code) {
+    code = String(code || '').toUpperCase(); if (!/^[A-Z]{3}$/.test(code)) return null;
+    const k = 'st_bk_ap_' + code;
+    try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 60 * 864e5) return c.u; } catch (_) {}
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 9000);
+    try {
+      const API = 'https://www.wikidata.org/w/api.php?format=json&origin=*';
+      const s = await (await fetch(API + '&action=query&list=search&srlimit=5&srsearch=' + encodeURIComponent('haswbstatement:P238=' + code), { signal: ctl.signal })).json();
+      const ids = ((s.query && s.query.search) || []).map(x => x.title); let u = null;
+      if (ids.length) {
+        const e = await (await fetch(API + '&action=wbgetentities&props=claims|labels&languages=en&ids=' + ids.join('|'), { signal: ctl.signal })).json();
+        const ents = Object.values(e.entities || {}).filter(x => (x.claims && x.claims.P238 || []).some(c => (c.mainsnak.datavalue || {}).value === code));
+        // сам аэропорт, а не его вокзал / авиабаза рядом
+        ents.sort((a, b) => (/airport|flughafen|aeropuerto|a[ée]roport|aeroporto|lotnisko/i.test(((b.labels || {}).en || {}).value || '') ? 1 : 0) - (/airport|flughafen|aeropuerto|a[ée]roport|aeroporto|lotnisko/i.test(((a.labels || {}).en || {}).value || '') ? 1 : 0));
+        for (const x of ents) {
+          const f = ((x.claims.P18 || [])[0] || {}).mainsnak; const file = f && f.datavalue && f.datavalue.value;
+          if (file && !/\.svg$|map|karte|plan|logo|diagram/i.test(file)) { u = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=1200'; break; }
+        }
+      }
+      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), u })); } catch (_) {}
+      return u;
+    } catch (_) { return null; } finally { clearTimeout(tm); }
+  }
   // Все подходящие картинки брони по порядку: сначала именно это место, потом его окрестности и город
   async function heroCands(b, trip) {
     const P = window.STPlacePhoto; if (!P || b.photo) return [];
@@ -207,6 +231,9 @@
       const T = await loadTools().catch(() => null), to = String(b.to || '').trim();
       let city = to.replace(/\s*\(.*\)\s*/, '');
       if (T && /^[A-Za-z]{3}$/.test(to)) { const db = await T.loadDb().catch(() => null); const a = db && db.byCode.get(to.toUpperCase()); if (a) city = T.cityShort(a); }
+      // главное фото аэропорта прилёта, потом аэропорта вылета; дальше — город прилёта
+      add(await airportPhoto(to));
+      add(await airportPhoto(b.from));
       if (!city) return out;
       add(url(await P.photo(city, { prefer: 'banner', width: 1200 })));
       add(url(await P.photo(city, { width: 1200 })));
