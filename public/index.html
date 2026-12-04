@@ -2401,11 +2401,15 @@ function renderDash(){
     myOwe=groupedDebts.filter(d=>d.fromInfo.key===myKey).map(d=>({...d,fromInfo:{key:rep,isGroup:false,members:[rep]}}));
     myOwed=groupedDebts.filter(d=>d.toInfo.key===myKey).map(d=>({...d,toInfo:{key:rep,isGroup:false,members:[rep]}}));
   } else if(myGrp){
-    // "Считать отдельно": берём суммарный долг пары и делим на кол-во участников
-    const groupedDebts=buildGroupedDebts(rawDebts);
-    const pairSize=myGrp.members.length;
-    myOwe=groupedDebts.filter(d=>d.fromInfo.key===myKey).map(d=>({...d,amount:Math.round(d.amount/pairSize*100)/100,fromInfo:{key:S.me,isGroup:false,members:[S.me]}}));
-    myOwed=groupedDebts.filter(d=>d.toInfo.key===myKey).map(d=>({...d,amount:Math.round(d.amount/pairSize*100)/100,toInfo:{key:S.me,isGroup:false,members:[S.me]}}));
+    // «Считать отдельно»: мой личный баланс по моим расходам, а не половина долга пары
+    // (раньше: Раф заплатил 10 € за Сёму → показывало «Сёма + Наталья → Вы 5 €»).
+    // Мои партнёры по паре считаются отдельно, остальные пары/семьи — одной строкой, как в общем списке.
+    const gk=name=>{const g=groupOf(name);return g&&g!==myGrp?'grp§'+g.members.slice().sort().join('§'):name};
+    const b2={};Object.entries(bal).forEach(([n,a])=>{const k=gk(n);b2[k]=(b2[k]||0)+a;});
+    const info=k=>k.startsWith('grp§')?{key:k,isGroup:true,members:k.slice(4).split('§')}:{key:k,isGroup:false,members:[k],label:k};
+    const tx=simplify(b2);
+    myOwe=tx.filter(d=>d.from===S.me).map(d=>({fromInfo:info(S.me),toInfo:info(d.to),amount:d.amount}));
+    myOwed=tx.filter(d=>d.to===S.me).map(d=>({fromInfo:info(d.from),toInfo:info(S.me),amount:d.amount}));
   } else {
     myOwe=rawDebts.filter(d=>d.from===S.me).map(d=>({fromInfo:{key:d.from,isGroup:false,members:[d.from]},toInfo:{key:d.to,isGroup:false,members:[d.to]},amount:d.amount}));
     myOwed=rawDebts.filter(d=>d.to===S.me).map(d=>({fromInfo:{key:d.from,isGroup:false,members:[d.from]},toInfo:{key:d.to,isGroup:false,members:[d.to]},amount:d.amount}));
