@@ -2879,6 +2879,13 @@ async function saveExpEdit(id){
   if(!e.fromTreasury||!e.splits||!Object.keys(e.splits).length){
     const participants=[...document.querySelectorAll('.ed-check:checked')].map(c=>c.value);
     if(!participants.length){toast(t('toast_select_participants'));return;}
+    // Состав участников изменился, а доли остались от старого состава (Glühwein: 6 человек, а 24 € делилось на 8 по 3 €).
+    // Пересчитываем доли заново для нового состава.
+    const oldSet=e.splits?Object.keys(e.splits).filter(k=>e.splits[k]>0).sort().join('\x1f'):'';
+    if(e.splits&&Object.keys(e.splits).length&&oldSet!==participants.slice().sort().join('\x1f')){
+      const ns=typeof buildUnitSplits==='function'?buildUnitSplits(amount,participants,e.pairReps||{}):null;
+      if(ns)e.splits=ns;else delete e.splits;
+    }
     e.participants=participants;
   }
   e.date=date;
