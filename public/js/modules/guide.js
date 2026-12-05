@@ -108,6 +108,7 @@
     .leaflet-popup-content{margin:10px 12px;font-family:inherit;font-size:13px;line-height:1.35}
     .st-guide-pop-btn{margin-top:7px;width:100%;padding:6px 10px;border:0;border-radius:8px;background:#5B4BEA;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
     .st-guide-pop-btn.saved{background:#16a34a}
+    .st-guide-me{width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 4px rgba(37,99,235,.28),0 2px 6px rgba(0,0,0,.35)}
   `);
 
   const cityCache = new Map();
@@ -1034,6 +1035,7 @@
       map: null,
       markersLayer: null,
       markersById: new Map(),
+      myLoc: null,
       alive: true
     };
 
@@ -1261,18 +1263,26 @@
       }
     }
 
-    function detectByGeolocation(screen, silent) {
+    function detectByGeolocation(screen, silent, onFallback) {
+      const fail = toastMsg => {
+        if (typeof onFallback === 'function') {
+          onFallback();
+          return;
+        }
+        state.loading = false;
+        if (!silent && toastMsg) ctx.toast(toastMsg);
+        screen.refresh();
+      };
       if (!('geolocation' in navigator)) {
-        if (!silent) ctx.toast('Геолокация недоступна');
+        fail('Геолокация недоступна');
         return;
       }
-      if (!silent) {
-        state.loading = true;
-        state.error = '';
-        screen.refresh();
-      }
+      state.loading = true;
+      state.error = '';
+      screen.refresh();
       navigator.geolocation.getCurrentPosition(async pos => {
         if (!state.alive) return;
+        state.myLoc = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         try {
           const r = await fetchJSON(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&accept-language=${encodeURIComponent(lang)}`, null, 8000);
           const a = r?.address || {};
@@ -1280,22 +1290,15 @@
           if (city) {
             loadCity(city, screen);
           } else {
-            state.loading = false;
-            if (!silent) ctx.toast('Не удалось определить город');
-            screen.refresh();
+            fail('Не удалось определить город');
           }
         } catch (_) {
-          state.loading = false;
-          if (!silent) ctx.toast('Не удалось определить город');
-          screen.refresh();
+          fail('Не удалось определить город');
         }
       }, () => {
-        state.loading = false;
-        if (!silent) {
-          ctx.toast('Нет доступа к геолокации');
-          screen.refresh();
-        }
-      }, { timeout: 8000 });
+        if (!state.alive) return;
+        fail('Нет доступа к геолокации');
+      }, { enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 });
     }
 
     function enrichVisibleHours(places, body) {
@@ -1440,15 +1443,36 @@
         state.markersById.set(p.id, marker);
       });
 
-      if (list.length > 0 && state.markersById.size > 0) {
-        const bounds = L.latLngBounds(list.map(p => [p.lat, p.lon]));
+      const showMe = Boolean(
+        state.myLoc && state.data &&
+        haversineKm(state.myLoc.lat, state.myLoc.lon, state.data.lat, state.data.lon) <= 50
+      );
+      if (showMe) {
+        const meIcon = L.divIcon({
+          className: '',
+          html: '<div class="st-guide-me"></div>',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
+        });
+        L.marker([state.myLoc.lat, state.myLoc.lon], { icon: meIcon, zIndexOffset: 500 })
+          .bindPopup(`<strong>${esc(ui('Вы здесь'))}</strong>`)
+          .addTo(state.markersLayer);
+      }
+
+      const boundPts = list.map(p => [p.lat, p.lon]);
+      if (showMe) boundPts.push([state.myLoc.lat, state.myLoc.lon]);
+      if (boundPts.length > 0) {
+        const bounds = L.latLngBounds(boundPts);
         state.map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
       } else if (state.data) {
         state.map.setView([state.data.lat, state.data.lon], 13);
       }
 
       const info = body.querySelector('#st-guide-map-info');
-      if (info) info.textContent = `На карте: ${list.length} мест`;
+      if (info) {
+        const countText = window.STModuleUI?.count ? STModuleUI.count(list.length, 'place') : `${list.length} мест`;
+        info.textContent = `${ui('На карте')}: ${countText}`;
+      }
     }
 
     function initMap(body, screen) {
@@ -1836,11 +1860,18 @@
       }
     });
 
-    // Сначала место текущей поездки, затем сохранённый поиск или геолокация.
-    if (initialCity && !state.data) {
-      loadCity(initialCity, screenApi, fallbackCity, tripPlace !== tripDest ? tripDest : '');
-    } else if (!initialCity && !state.data) {
-      detectByGeolocation(screenApi, true);
+    // Сначала автоматически определяем текущее местоположение (без лишнего нажатия),
+    // а при отказе/ошибке геолокации показываем место текущей поездки или сохранённый город.
+    if (!state.data) {
+      const loadTripFallback = () => {
+        if (initialCity) {
+          loadCity(initialCity, screenApi, fallbackCity, tripPlace !== tripDest ? tripDest : '');
+        } else {
+          state.loading = false;
+          screenApi.refresh();
+        }
+      };
+      detectByGeolocation(screenApi, true, loadTripFallback);
     }
   });
 })();
