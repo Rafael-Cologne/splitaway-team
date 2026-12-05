@@ -9,18 +9,18 @@
 
   const ID = 'route';
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ROUTE_KEYS = ['mapLoad','offline','optimize','needThree','optimized','emptyStart','guide','emptyEnd','import','imported','walk','drive','stops','visited','distance','duration','google','fromPrevious','start','notVisited','done','up','down','remove','removed','m','km','min','h'];
+  const ROUTE_KEYS = ['mapLoad','offline','optimize','needThree','optimized','emptyStart','guide','emptyEnd','import','imported','walk','drive','stops','visited','distance','duration','google','fromPrevious','start','notVisited','done','up','down','remove','removed','m','km','min','h','fromMe','youAreHere','fromYou','locating','geoDenied'];
   const ROUTE_TEXT = {
-    ru:'Не удалось загрузить карту|Нет сети|Оптимизировать|Для оптимизации нужно минимум 3 точки|Порядок точек оптимизирован|В маршруте пока нет точек. Откройте|«Гид и места»|и добавьте понравившиеся места в «Мой план».|Загрузить сохранённые места|Места загружены в маршрут|Пешком|На авто|Точек|пройдено|Расстояние|В пути|Открыть маршрут в Google Картах|от предыдущей|Старт|Не пройдено|Пройдено|Выше|Ниже|Убрать|Убрано из маршрута|м|км|мин|ч',
-    en:'Could not load the map|Offline|Optimize|At least 3 stops are needed to optimize|Stop order optimized|No stops in this route yet. Open|Guide & places|and add places to My plan.|Load saved places|Places loaded into route|Walk|Drive|Stops|visited|Distance|Travel time|Open route in Google Maps|from previous|Start|Not visited|Visited|Move up|Move down|Remove|Removed from route|m|km|min|h',
-    de:'Karte konnte nicht geladen werden|Keine Verbindung|Optimieren|Zum Optimieren sind mindestens 3 Stopps nötig|Reihenfolge optimiert|Diese Route hat noch keine Stopps. Öffne|Reiseführer und Orte|und füge Orte zu „Mein Plan“ hinzu.|Gespeicherte Orte laden|Orte zur Route hinzugefügt|Zu Fuß|Mit dem Auto|Stopps|besucht|Entfernung|Fahrzeit|Route in Google Maps öffnen|vom vorherigen|Start|Nicht besucht|Besucht|Nach oben|Nach unten|Entfernen|Aus Route entfernt|m|km|Min.|Std.',
-    fr:'Impossible de charger la carte|Hors ligne|Optimiser|Il faut au moins 3 étapes pour optimiser|Ordre des étapes optimisé|Cet itinéraire ne contient aucune étape. Ouvrez|Guide et lieux|et ajoutez des lieux à Mon plan.|Charger les lieux enregistrés|Lieux ajoutés à l’itinéraire|À pied|En voiture|Étapes|visitées|Distance|Durée|Ouvrir l’itinéraire dans Google Maps|depuis la précédente|Départ|Non visité|Visité|Monter|Descendre|Supprimer|Retiré de l’itinéraire|m|km|min|h',
-    it:'Impossibile caricare la mappa|Nessuna connessione|Ottimizza|Servono almeno 3 tappe per ottimizzare|Ordine delle tappe ottimizzato|Questo itinerario non ha ancora tappe. Apri|Guida e luoghi|e aggiungi luoghi a Il mio piano.|Carica luoghi salvati|Luoghi aggiunti all’itinerario|A piedi|In auto|Tappe|visitate|Distanza|Durata|Apri itinerario in Google Maps|dalla precedente|Partenza|Non visitato|Visitato|Sposta su|Sposta giù|Rimuovi|Rimosso dall’itinerario|m|km|min|h',
-    es:'No se pudo cargar el mapa|Sin conexión|Optimizar|Se necesitan al menos 3 paradas para optimizar|Orden de paradas optimizado|Esta ruta aún no tiene paradas. Abre|Guía y lugares|y añade lugares a Mi plan.|Cargar lugares guardados|Lugares añadidos a la ruta|A pie|En coche|Paradas|visitadas|Distancia|Duración|Abrir ruta en Google Maps|desde la anterior|Inicio|No visitado|Visitado|Subir|Bajar|Quitar|Quitado de la ruta|m|km|min|h',
-    pt:'Não foi possível carregar o mapa|Sem ligação|Otimizar|São necessárias pelo menos 3 paragens para otimizar|Ordem das paragens otimizada|Este percurso ainda não tem paragens. Abra|Guia e locais|e adicione locais a O meu plano.|Carregar locais guardados|Locais adicionados ao percurso|A pé|De carro|Paragens|visitadas|Distância|Duração|Abrir percurso no Google Maps|desde a anterior|Início|Não visitado|Visitado|Subir|Descer|Remover|Removido do percurso|m|km|min|h',
-    pl:'Nie udało się załadować mapy|Brak sieci|Optymalizuj|Do optymalizacji potrzeba co najmniej 3 punktów|Kolejność punktów zoptymalizowana|Na trasie nie ma jeszcze punktów. Otwórz|Przewodnik i miejsca|i dodaj miejsca do Mojego planu.|Wczytaj zapisane miejsca|Miejsca dodano do trasy|Pieszo|Samochodem|Punkty|odwiedzone|Odległość|Czas podróży|Otwórz trasę w Mapach Google|od poprzedniego|Start|Nieodwiedzone|Odwiedzone|Wyżej|Niżej|Usuń|Usunięto z trasy|m|km|min|godz.',
-    el:'Δεν ήταν δυνατή η φόρτωση του χάρτη|Χωρίς σύνδεση|Βελτιστοποίηση|Χρειάζονται τουλάχιστον 3 στάσεις|Η σειρά των στάσεων βελτιστοποιήθηκε|Η διαδρομή δεν έχει ακόμη στάσεις. Ανοίξτε|Οδηγός και μέρη|και προσθέστε μέρη στο Πλάνο μου.|Φόρτωση αποθηκευμένων μερών|Τα μέρη προστέθηκαν στη διαδρομή|Με τα πόδια|Με αυτοκίνητο|Στάσεις|επισκέφθηκαν|Απόσταση|Διάρκεια|Άνοιγμα διαδρομής στο Google Maps|από το προηγούμενο|Αρχή|Δεν επισκέφθηκε|Επισκέφθηκε|Πάνω|Κάτω|Αφαίρεση|Αφαιρέθηκε από τη διαδρομή|μ.|χλμ.|λεπ.|ώ.',
-    tr:'Harita yüklenemedi|Çevrimdışı|Optimize et|Optimizasyon için en az 3 durak gerekli|Durak sırası optimize edildi|Bu rotada henüz durak yok. Açın:|Rehber ve yerler|ve beğendiğiniz yerleri Planıma ekleyin.|Kaydedilen yerleri yükle|Yerler rotaya eklendi|Yürüyerek|Arabayla|Durak|ziyaret edildi|Mesafe|Süre|Rotayı Google Haritalar’da aç|öncekinden|Başlangıç|Ziyaret edilmedi|Ziyaret edildi|Yukarı|Aşağı|Kaldır|Rotadan kaldırıldı|m|km|dk|sa'
+    ru:'Не удалось загрузить карту|Нет сети|Оптимизировать|Для оптимизации нужно минимум 3 точки|Порядок точек оптимизирован|В маршруте пока нет точек. Откройте|«Гид и места»|и добавьте понравившиеся места в «Мой план».|Загрузить сохранённые места|Места загружены в маршрут|Пешком|На авто|Точек|пройдено|Расстояние|В пути|Открыть маршрут в Google Картах|от предыдущей|Старт|Не пройдено|Пройдено|Выше|Ниже|Убрать|Убрано из маршрута|м|км|мин|ч|От меня|Вы здесь|от вас|Определяю…|Геолокация недоступна',
+    en:'Could not load the map|Offline|Optimize|At least 3 stops are needed to optimize|Stop order optimized|No stops in this route yet. Open|Guide & places|and add places to My plan.|Load saved places|Places loaded into route|Walk|Drive|Stops|visited|Distance|Travel time|Open route in Google Maps|from previous|Start|Not visited|Visited|Move up|Move down|Remove|Removed from route|m|km|min|h|From me|You are here|from you|Locating…|Location unavailable',
+    de:'Karte konnte nicht geladen werden|Keine Verbindung|Optimieren|Zum Optimieren sind mindestens 3 Stopps nötig|Reihenfolge optimiert|Diese Route hat noch keine Stopps. Öffne|Reiseführer und Orte|und füge Orte zu „Mein Plan“ hinzu.|Gespeicherte Orte laden|Orte zur Route hinzugefügt|Zu Fuß|Mit dem Auto|Stopps|besucht|Entfernung|Fahrzeit|Route in Google Maps öffnen|vom vorherigen|Start|Nicht besucht|Besucht|Nach oben|Nach unten|Entfernen|Aus Route entfernt|m|km|Min.|Std.|Von mir|Sie sind hier|von dir|Ortung…|Standort nicht verfügbar',
+    fr:'Impossible de charger la carte|Hors ligne|Optimiser|Il faut au moins 3 étapes pour optimiser|Ordre des étapes optimisé|Cet itinéraire ne contient aucune étape. Ouvrez|Guide et lieux|et ajoutez des lieux à Mon plan.|Charger les lieux enregistrés|Lieux ajoutés à l’itinéraire|À pied|En voiture|Étapes|visitées|Distance|Durée|Ouvrir l’itinéraire dans Google Maps|depuis la précédente|Départ|Non visité|Visité|Monter|Descendre|Supprimer|Retiré de l’itinéraire|m|km|min|h|Depuis moi|Vous êtes ici|de vous|Localisation…|Position indisponible',
+    it:'Impossibile caricare la mappa|Nessuna connessione|Ottimizza|Servono almeno 3 tappe per ottimizzare|Ordine delle tappe ottimizzato|Questo itinerario non ha ancora tappe. Apri|Guida e luoghi|e aggiungi luoghi a Il mio piano.|Carica luoghi salvati|Luoghi aggiunti all’itinerario|A piedi|In auto|Tappe|visitate|Distanza|Durata|Apri itinerario in Google Maps|dalla precedente|Partenza|Non visitato|Visitato|Sposta su|Sposta giù|Rimuovi|Rimosso dall’itinerario|m|km|min|h|Da me|Sei qui|da te|Localizzo…|Posizione non disponibile',
+    es:'No se pudo cargar el mapa|Sin conexión|Optimizar|Se necesitan al menos 3 paradas para optimizar|Orden de paradas optimizado|Esta ruta aún no tiene paradas. Abre|Guía y lugares|y añade lugares a Mi plan.|Cargar lugares guardados|Lugares añadidos a la ruta|A pie|En coche|Paradas|visitadas|Distancia|Duración|Abrir ruta en Google Maps|desde la anterior|Inicio|No visitado|Visitado|Subir|Bajar|Quitar|Quitado de la ruta|m|km|min|h|Desde mí|Estás aquí|de ti|Ubicando…|Ubicación no disponible',
+    pt:'Não foi possível carregar o mapa|Sem ligação|Otimizar|São necessárias pelo menos 3 paragens para otimizar|Ordem das paragens otimizada|Este percurso ainda não tem paragens. Abra|Guia e locais|e adicione locais a O meu plano.|Carregar locais guardados|Locais adicionados ao percurso|A pé|De carro|Paragens|visitadas|Distância|Duração|Abrir percurso no Google Maps|desde a anterior|Início|Não visitado|Visitado|Subir|Descer|Remover|Removido do percurso|m|km|min|h|De mim|Está aqui|de si|A localizar…|Localização indisponível',
+    pl:'Nie udało się załadować mapy|Brak sieci|Optymalizuj|Do optymalizacji potrzeba co najmniej 3 punktów|Kolejność punktów zoptymalizowana|Na trasie nie ma jeszcze punktów. Otwórz|Przewodnik i miejsca|i dodaj miejsca do Mojego planu.|Wczytaj zapisane miejsca|Miejsca dodano do trasy|Pieszo|Samochodem|Punkty|odwiedzone|Odległość|Czas podróży|Otwórz trasę w Mapach Google|od poprzedniego|Start|Nieodwiedzone|Odwiedzone|Wyżej|Niżej|Usuń|Usunięto z trasy|m|km|min|godz.|Ode mnie|Jesteś tutaj|od Ciebie|Lokalizuję…|Lokalizacja niedostępna',
+    el:'Δεν ήταν δυνατή η φόρτωση του χάρτη|Χωρίς σύνδεση|Βελτιστοποίηση|Χρειάζονται τουλάχιστον 3 στάσεις|Η σειρά των στάσεων βελτιστοποιήθηκε|Η διαδρομή δεν έχει ακόμη στάσεις. Ανοίξτε|Οδηγός και μέρη|και προσθέστε μέρη στο Πλάνο μου.|Φόρτωση αποθηκευμένων μερών|Τα μέρη προστέθηκαν στη διαδρομή|Με τα πόδια|Με αυτοκίνητο|Στάσεις|επισκέφθηκαν|Απόσταση|Διάρκεια|Άνοιγμα διαδρομής στο Google Maps|από το προηγούμενο|Αρχή|Δεν επισκέφθηκε|Επισκέφθηκε|Πάνω|Κάτω|Αφαίρεση|Αφαιρέθηκε από τη διαδρομή|μ.|χλμ.|λεπ.|ώ.|Από εμένα|Είστε εδώ|από εσάς|Εντοπισμός…|Η τοποθεσία δεν είναι διαθέσιμη',
+    tr:'Harita yüklenemedi|Çevrimdışı|Optimize et|Optimizasyon için en az 3 durak gerekli|Durak sırası optimize edildi|Bu rotada henüz durak yok. Açın:|Rehber ve yerler|ve beğendiğiniz yerleri Planıma ekleyin.|Kaydedilen yerleri yükle|Yerler rotaya eklendi|Yürüyerek|Arabayla|Durak|ziyaret edildi|Mesafe|Süre|Rotayı Google Haritalar’da aç|öncekinden|Başlangıç|Ziyaret edilmedi|Ziyaret edildi|Yukarı|Aşağı|Kaldır|Rotadan kaldırıldı|m|km|dk|sa|Benden|Buradasınız|senden|Konum…|Konum kullanılamıyor'
   };
   const rtxt = key => (ROUTE_TEXT[typeof getLang === 'function' ? getLang() : 'ru'] || ROUTE_TEXT.en).split('|')[ROUTE_KEYS.indexOf(key)] || key;
 
@@ -29,6 +29,7 @@
     .st-route-chip{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;border:1px solid var(--hub-card-b);background:var(--hub-card);color:var(--text);font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .15s}
     .st-route-chip svg{width:14px;height:14px}
     .st-route-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+    .st-route-chip.me-on{background:#2563eb;border-color:#2563eb;color:#fff}
     .st-route-map-wrap{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--hub-card-b);background:var(--hub-card);box-shadow:var(--hub-shadow)}
     .st-route-map{width:100%;height:260px;background:var(--hub-soft);z-index:1}
     .st-route-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px;border-top:1px solid var(--hub-card-b);text-align:center}
@@ -44,6 +45,7 @@
     .st-route-stop.done .st-card-title{text-decoration:line-through;opacity:.68}
     .st-route-pin{width:26px;height:26px;border-radius:50%;background:#5B4BEA;color:#fff;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px}
     .st-route-pin.done{background:#16a34a}
+    .st-route-me{width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 4px rgba(37,99,235,.28),0 2px 6px rgba(0,0,0,.35)}
   `);
 
   let leafletPromise = null;
@@ -95,15 +97,24 @@
     return m ? `${h} ${rtxt('h')} ${m} ${rtxt('min')}` : `${h} ${rtxt('h')}`;
   }
 
-  function googleRouteUrl(stops, mode) {
+  function googleRouteUrl(stops, mode, origin) {
     if (!stops.length) return '#';
+    const travel = mode === 'car' ? 'driving' : 'walking';
+    if (origin) {
+      const last = stops[stops.length - 1];
+      const middle = stops.slice(0, -1).slice(0, 9);
+      let url = `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lon}&destination=${last.lat},${last.lon}&travelmode=${travel}`;
+      if (middle.length) {
+        url += `&waypoints=${encodeURIComponent(middle.map(p => `${p.lat},${p.lon}`).join('|'))}`;
+      }
+      return url;
+    }
     if (stops.length === 1) {
       return `https://www.google.com/maps/search/?api=1&query=${stops[0].lat},${stops[0].lon}`;
     }
     const first = stops[0];
     const last = stops[stops.length - 1];
     const middle = stops.slice(1, -1).slice(0, 9);
-    const travel = mode === 'car' ? 'driving' : 'walking';
     let url = `https://www.google.com/maps/dir/?api=1&origin=${first.lat},${first.lon}&destination=${last.lat},${last.lon}&travelmode=${travel}`;
     if (middle.length) {
       url += `&waypoints=${encodeURIComponent(middle.map(p => `${p.lat},${p.lon}`).join('|'))}`;
@@ -157,10 +168,53 @@
 
     const state = {
       mode: ctx.store.get('mode', 'foot'), // 'foot' | 'car'
+      useMyLoc: ctx.store.get('useMyLoc', true),
+      forceMyLoc: false,
+      myLoc: null,
+      locating: false,
+      locTried: false,
       map: null,
       alive: true,
       routeInfo: null
     };
+
+    function activeOrigin(stops) {
+      if (!state.useMyLoc || !state.myLoc || !stops.length) return null;
+      if (!state.forceMyLoc && haversineKm(state.myLoc.lat, state.myLoc.lon, stops[0].lat, stops[0].lon) > 150) {
+        return null;
+      }
+      return state.myLoc;
+    }
+
+    function detectMyLocation(screen, manual) {
+      if (!('geolocation' in navigator)) {
+        state.locTried = true;
+        if (manual) ctx.toast(rtxt('geoDenied'));
+        return;
+      }
+      if (state.locating) return;
+      state.locating = true;
+      state.locTried = true;
+      if (manual) screen.refresh();
+      navigator.geolocation.getCurrentPosition(pos => {
+        if (!state.alive) return;
+        state.myLoc = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        state.locating = false;
+        if (manual) {
+          state.useMyLoc = true;
+          state.forceMyLoc = true;
+          ctx.store.set('useMyLoc', true);
+        }
+        screen.refresh();
+      }, () => {
+        if (!state.alive) return;
+        state.locating = false;
+        if (manual) {
+          ctx.toast(rtxt('geoDenied'));
+          screen.refresh();
+        }
+      }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 });
+    }
 
     function readList(key) {
       try {
@@ -195,7 +249,26 @@
       ctx.store.set('orderIds', stops.map(p => p.id));
     }
 
-    function optimizeStops(stops) {
+    function optimizeStops(stops, origin) {
+      if (origin && stops.length >= 2) {
+        const remaining = stops.slice();
+        const result = [];
+        let cur = origin;
+        while (remaining.length) {
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          for (let i = 0; i < remaining.length; i++) {
+            const d = haversineKm(cur.lat, cur.lon, remaining[i].lat, remaining[i].lon);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = i;
+            }
+          }
+          cur = remaining.splice(bestIdx, 1)[0];
+          result.push(cur);
+        }
+        return result;
+      }
       if (stops.length <= 2) return stops;
       const remaining = stops.slice(1);
       const result = [stops[0]];
@@ -222,19 +295,33 @@
       }
     }
 
-    function renderMapAndRoute(stops, body) {
+    function renderMapAndRoute(stops, origin, body) {
       const el = body.querySelector('#st-route-map');
       if (!el || !stops.length) return;
       destroyMap();
 
+      const routePts = origin ? [{ lat: origin.lat, lon: origin.lon, isMe: true }, ...stops] : stops;
+
       loadLeaflet().then(async L => {
         if (!state.alive || !document.body.contains(el)) return;
-        const map = L.map(el, { zoomControl: true }).setView([stops[0].lat, stops[0].lon], 13);
+        const map = L.map(el, { zoomControl: true }).setView([routePts[0].lat, routePts[0].lon], 13);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '© OpenStreetMap',
           maxZoom: 19
         }).addTo(map);
         state.map = map;
+
+        if (origin) {
+          const meIcon = L.divIcon({
+            className: '',
+            html: '<div class="st-route-me"></div>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9]
+          });
+          L.marker([origin.lat, origin.lon], { icon: meIcon, zIndexOffset: 500 })
+            .bindPopup(`<strong>${esc(rtxt('youAreHere'))}</strong>`)
+            .addTo(map);
+        }
 
         stops.forEach((p, idx) => {
           const icon = L.divIcon({
@@ -248,16 +335,16 @@
             .addTo(map);
         });
 
-        const bounds = L.latLngBounds(stops.map(p => [p.lat, p.lon]));
+        const bounds = L.latLngBounds(routePts.map(p => [p.lat, p.lon]));
         map.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
         setTimeout(() => { try { map.invalidateSize(); } catch (_) {} }, 80);
 
-        if (stops.length >= 2) {
+        if (routePts.length >= 2) {
           let routeData;
           try {
-            routeData = await fetchOsrmRoute(stops, state.mode);
+            routeData = await fetchOsrmRoute(routePts, state.mode);
           } catch (_) {
-            routeData = fallbackRoute(stops, state.mode);
+            routeData = fallbackRoute(routePts, state.mode);
           }
           if (!state.alive || state.map !== map) return;
 
@@ -279,18 +366,20 @@
       });
     }
 
-    ctx.openScreen({
+    const screenApi = ctx.openScreen({
       title: ctx.title,
       action: {
         icon: 'wand-sparkles',
         label: rtxt('optimize'),
         onClick: screen => {
           const stops = getOrderedStops();
-          if (stops.length < 3) {
+          const origin = activeOrigin(stops);
+          const minStops = origin ? 2 : 3;
+          if (stops.length < minStops) {
             ctx.toast(rtxt('needThree'));
             return;
           }
-          saveOrder(optimizeStops(stops));
+          saveOrder(optimizeStops(stops, origin));
           ctx.toast(rtxt('optimized'));
           screen.refresh();
         }
@@ -319,7 +408,9 @@
           return;
         }
 
-        const gUrl = googleRouteUrl(stops, state.mode);
+        const origin = activeOrigin(stops);
+        const routePts = origin ? [origin, ...stops] : stops;
+        const gUrl = googleRouteUrl(stops, state.mode, origin);
         const visitedCount = stops.filter(s => s.visited).length;
 
         body.innerHTML = `
@@ -330,7 +421,10 @@
             <button class="st-route-chip${state.mode === 'car' ? ' on' : ''}" type="button" data-route-mode="car">
               <i data-lucide="car"></i>${rtxt('drive')}
             </button>
-            ${stops.length >= 3
+            <button class="st-route-chip${origin ? ' me-on' : ''}" type="button" id="st-route-me">
+              <i data-lucide="locate-fixed"></i>${state.locating ? rtxt('locating') : rtxt('fromMe')}
+            </button>
+            ${stops.length >= (origin ? 2 : 3)
               ? `<button class="st-route-chip" type="button" id="st-route-opt"><i data-lucide="wand-sparkles"></i>${rtxt('optimize')}</button>`
               : ''}
           </div>
@@ -343,11 +437,11 @@
                 <div class="st-route-stat-l">${rtxt('stops')} (${visitedCount} ${rtxt('visited')})</div>
               </div>
               <div>
-                <div class="st-route-stat-v" id="st-route-dist">${stops.length >= 2 ? '…' : '0 ' + rtxt('m')}</div>
+                <div class="st-route-stat-v" id="st-route-dist">${routePts.length >= 2 ? '…' : '0 ' + rtxt('m')}</div>
                 <div class="st-route-stat-l">${rtxt('distance')}</div>
               </div>
               <div>
-                <div class="st-route-stat-v" id="st-route-time">${stops.length >= 2 ? '…' : '0 ' + rtxt('min')}</div>
+                <div class="st-route-stat-v" id="st-route-time">${routePts.length >= 2 ? '…' : '0 ' + rtxt('min')}</div>
                 <div class="st-route-stat-l">${rtxt('duration')}</div>
               </div>
             </div>
@@ -360,6 +454,7 @@
           ${stops.map((p, idx) => {
             const prev = idx > 0 ? stops[idx - 1] : null;
             const segDist = prev ? formatDist(haversineKm(prev.lat, prev.lon, p.lat, p.lon)) : '';
+            const fromMeDist = !prev && origin ? formatDist(haversineKm(origin.lat, origin.lon, p.lat, p.lon)) : '';
             return `
               <div class="st-card st-route-stop${p.visited ? ' done' : ''}">
                 <div class="st-route-num${p.visited ? ' done' : ''}">${idx + 1}</div>
@@ -367,7 +462,9 @@
                   <div class="st-card-title">${esc(p.name)}</div>
                   <div class="st-route-sub">
                     ${p.typeLabel ? `<span>${esc(p.typeLabel)}</span>` : ''}
-                     ${segDist ? `<span>• +${esc(segDist)} ${rtxt('fromPrevious')}</span>` : `<span>• ${rtxt('start')}</span>`}
+                    ${segDist
+                      ? `<span>• +${esc(segDist)} ${rtxt('fromPrevious')}</span>`
+                      : (fromMeDist ? `<span>• ${esc(fromMeDist)} ${rtxt('fromYou')}</span>` : `<span>• ${rtxt('start')}</span>`)}
                     ${p.addr ? `<span>• ${esc(p.addr)}</span>` : ''}
                   </div>
                   <div class="st-route-ctrls">
@@ -384,7 +481,7 @@
           }).join('')}
         `;
 
-        renderMapAndRoute(stops, body);
+        renderMapAndRoute(stops, origin, body);
 
         body.querySelectorAll('[data-route-mode]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -394,8 +491,24 @@
           });
         });
 
+        body.querySelector('#st-route-me')?.addEventListener('click', () => {
+          if (origin) {
+            state.useMyLoc = false;
+            state.forceMyLoc = false;
+            ctx.store.set('useMyLoc', false);
+            screen.refresh();
+          } else if (state.myLoc) {
+            state.useMyLoc = true;
+            state.forceMyLoc = true;
+            ctx.store.set('useMyLoc', true);
+            screen.refresh();
+          } else {
+            detectMyLocation(screen, true);
+          }
+        });
+
         body.querySelector('#st-route-opt')?.addEventListener('click', () => {
-          saveOrder(optimizeStops(stops));
+          saveOrder(optimizeStops(stops, origin));
           ctx.toast(rtxt('optimized'));
           screen.refresh();
         });
@@ -443,5 +556,9 @@
         });
       }
     });
+
+    if (state.useMyLoc && getOrderedStops().length) {
+      detectMyLocation(screenApi, false);
+    }
   });
 })();
