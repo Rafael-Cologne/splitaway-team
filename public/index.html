@@ -243,6 +243,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
 .av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex-shrink:0}
 .av-lg{width:44px;height:44px;font-size:1rem}
 .av-md{width:36px;height:36px;font-size:0.85rem}
+@keyframes avZoomIn{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
 .av-sm{width:28px;height:28px;font-size:0.7rem}
 
 /* BADGE */
@@ -548,6 +549,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
       <div style="display:flex;align-items:center;gap:9px"><button class="btn btn-g btn-sm btn-ic" onclick="returnToFirstRunSetup()"><i data-lucide="arrow-left" style="width:15px;height:15px"></i></button><div style="font-size:1.05rem;font-weight:700" data-i18n="btn_back">Назад</div></div>
       <div class="iw"><label class="il" data-i18n="label_trip_name">Название поездки</label><input class="inp" id="ct-name"></div>
       <div class="iw"><label class="il" data-i18n="label_destination">Направление</label><input class="inp" id="ct-dest" data-i18n-attr="placeholder" data-i18n="placeholder_destination" placeholder="Город, страна" oninput="suggestTripCurrency()"></div>
+      <div class="iw"><label class="il" data-i18n="label_trip_dates_optional">Даты поездки (необязательно)</label><div style="display:flex;gap:8px"><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_start">Начало</span><input class="inp" id="ct-start" type="date"></label><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_end">Конец</span><input class="inp" id="ct-end" type="date"></label></div></div>
       <div class="iw"><label class="il" for="ct-currency" data-i18n="primary_currency_label">Основная валюта</label><select class="inp" id="ct-currency" style="width:100%" required onchange="this.dataset.currencyManual='1'"></select></div>
       <div class="iw"><label class="il" for="ct-secondary-currency" data-i18n="secondary_currency_label">Дополнительная валюта (необязательно)</label><select class="inp" id="ct-secondary-currency" style="width:100%"></select></div>
       <div class="iw"><label class="il" data-i18n="label_treasury_amount">Общая касса</label><input class="inp" id="ct-cash" type="text" inputmode="decimal" data-money placeholder="0" min="0"></div>
@@ -727,6 +729,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
         <div class="card" style="display:flex;flex-direction:column;gap:13px" id="set-trip-form">
           <div class="iw"><label class="il" data-i18n="label_trip_name_field">Название</label><input class="inp" id="set-name"></div>
           <div class="iw"><label class="il" data-i18n="label_destination_field">Направление</label><input class="inp" id="set-dest"></div>
+          <div class="iw"><label class="il" data-i18n="label_trip_dates">Даты поездки</label><div style="display:flex;gap:8px"><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_start">Начало</span><input class="inp" id="set-start" type="date"></label><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_end">Конец</span><input class="inp" id="set-end" type="date"></label></div></div>
           <button class="btn btn-p btn-fw btn-sm" onclick="saveTripSettings()"><i data-lucide="save" style="width:13px;height:13px"></i> <span data-i18n="btn_save">Сохранить</span></button>
         </div>
       </div>
@@ -1152,6 +1155,35 @@ function isAdm(name){return name===S.adminName||(S.coAdmins||[]).includes(name);
 // isTripAdmin: true только если S.isAdmin И admin-token есть в localStorage.
 // Защищает от подмены S.isAdmin в памяти — участник не получит токен.
 function isTripAdmin(){return Boolean(S.isAdmin===true);}
+// Даты поездки — общие для всех участников (поля trips.start_date/end_date, миграция 028).
+// Пустые обе — дат нет. Ошибка → ключ перевода.
+function tripDatesError(start,end){
+  if(!start&&!end)return '';
+  if(!start||!end)return 'toast_trip_dates_both';
+  if(end<start)return 'toast_trip_dates_order';
+  if((new Date(end+'T12:00')-new Date(start+'T12:00'))/864e5>366)return 'toast_trip_dates_long';
+  return '';
+}
+// Сохранить даты в базе (только организатор). {ok} | {local} — база без миграции 028, даты остались на устройстве | {error}
+async function saveTripDates(start,end){
+  start=start||null;end=end||null;
+  const apply=()=>{S.trip.startDate=start;S.trip.endDate=end;save();window.STHub?.render?.();};
+  if(!USE_SUPABASE||!S.inviteToken){apply();return {local:true};}
+  try{
+    const sb=await getSupabase();if(!sb)return {error:'connection'};
+    const {data,error}=await sb.rpc('set_trip_dates',{p_invite_token:S.inviteToken,p_admin_token:S.adminToken||null,p_member_key:getMemberKey(),p_start:start,p_end:end});
+    if(error&&/set_trip_dates|PGRST202|does not exist|Could not find/i.test(String(error.message||error.code||'')+' '+(error.code||''))){apply();return {local:true};}
+    if(error||data?.error)return {error:data?.error||'connection'};
+    apply();return {ok:true};
+  }catch(e){console.warn('[dates]',e);return {error:'connection'};}
+}
+// Для модулей («Календарь», главная): STTripDates.get() → {start,end} | null
+window.STTripDates={
+  get:id=>S.trip&&(!id||S.trip.id===id)&&S.trip.startDate?{start:S.trip.startDate,end:S.trip.endDate||S.trip.startDate}:null,
+  canEdit:()=>isTripAdmin(),
+  set:(start,end)=>saveTripDates(start,end),
+  error:tripDatesError
+};
 
 let CT = {members:[]};
 // Clear every trip-specific field before creating or joining another trip.
@@ -1898,7 +1930,9 @@ async function createTrip(){
   const currency=document.getElementById('ct-currency').value;
   const secondaryCurrency=document.getElementById('ct-secondary-currency').value||null;
   const cash=parseFloat(document.getElementById('ct-cash').value)||0;
+  const startDate=document.getElementById('ct-start')?.value||'',endDate=document.getElementById('ct-end')?.value||'';
   if(!name||!admin){toast(t('toast_enter_name_and_trip'));return}
+  {const de=tripDatesError(startDate,endDate);if(de){toast(t(de));document.getElementById(startDate?'ct-end':'ct-start')?.focus();return}}
   if(!CURRENCIES.some(item=>item.code===currency)){
     toast(t('currency_choose'));
     document.getElementById('ct-currency').focus();
@@ -1924,7 +1958,7 @@ async function createTrip(){
   const adminTokenHash=await sha256hex(adminToken);
 
   resetTripScopedState();
-  S.trip={id:tripId,name,dest,currency,secondaryCurrency};
+  S.trip={id:tripId,name,dest,currency,secondaryCurrency,startDate:startDate||null,endDate:endDate||null};
   try{localStorage.setItem('sw_trip_start_cur_'+tripId,JSON.stringify({base:currency,extra:secondaryCurrency||null}))}catch{}
   setCurrency(currency);
   S.members=[...allMembers];
@@ -1962,6 +1996,8 @@ async function createTrip(){
         });
         if(claim.error||!claim.data?.member_key)throw claim.error||new Error('Admin member key unavailable');
         setMemberKey(claim.data.member_key);
+        // даты поездки — в базу, чтобы их увидели все участники (не мешаем созданию, если не вышло)
+        if(startDate){const r=await saveTripDates(startDate,endDate);if(r.error)toast(t('toast_trip_dates_failed'));else if(r.local)toast(t('toast_trip_dates_local'));}
       }
     }catch(e){
       console.warn('[SB] create_trip RPC error:',e.message||e);
@@ -2031,6 +2067,17 @@ async function renderPickList(){
 // ── ПРИСОЕДИНЕНИЕ ПО QR/ССЫЛКЕ — плавный flow без мигания формы ──
 async function handleWebJoin(tripId, token){
   tripId=tripId.trim().toUpperCase();
+  // Поездка уже есть на этом устройстве вместе с ключом участника (вошли по личному ключу или раньше) —
+  // ссылка-приглашение просто открывает её, а не просит снова выбрать имя («имя занято»).
+  try{
+    const have=JSON.parse(localStorage.getItem('sw_'+tripId)||'null');
+    if(have&&have.me&&localStorage.getItem('sw_mkey_'+tripId+'_'+have.me)){
+      if(token)localStorage.setItem('sw_invite_'+tripId,token);
+      localStorage.setItem('sw_last',tripId);
+      try{history.replaceState(null,'',location.pathname);}catch(_){}
+      location.reload();return;
+    }
+  }catch(_){}
   token=token||localStorage.getItem('sw_invite_'+tripId);
   showOb('ob-loading');
   document.getElementById('ob-loading-msg').textContent=t('ob_loading_msg');
@@ -2181,6 +2228,19 @@ async function pickName(name){
       if(error)throw error;
       if(!data?.ok){
         const code=data?.error||'';
+        // Имя закреплено за другим устройством, но у этого устройства есть ключ этого участника
+        // (вход по личному ключу) — входим по ключу, без повторного закрепления имени.
+        if(code==='name_taken'&&localStorage.getItem('sw_mkey_'+S.trip.id+'_'+name)){
+          S.me=name;
+          if(await loadFromSupabase(S.trip.id)){
+            S.meGender=S.members.find(m=>m.name===name)?.gender||'m';
+            S.isAdmin=isAdm(name);
+            const adm=localStorage.getItem('sw_admin_'+S.trip.id);if(adm&&!S.adminToken)S.adminToken=adm;
+            localStorage.setItem('sw_last',S.trip.id);
+            saveLocal();launch();return;
+          }
+          S.me=null;
+        }
         toast(code==='name_taken'?t('toast_name_taken'):
           code==='invalid_invite_token'||code==='member_not_found'?t('toast_trip_not_found_db'):
           t('toast_sync_failed'));
@@ -2341,11 +2401,15 @@ function renderDash(){
     myOwe=groupedDebts.filter(d=>d.fromInfo.key===myKey).map(d=>({...d,fromInfo:{key:rep,isGroup:false,members:[rep]}}));
     myOwed=groupedDebts.filter(d=>d.toInfo.key===myKey).map(d=>({...d,toInfo:{key:rep,isGroup:false,members:[rep]}}));
   } else if(myGrp){
-    // "Считать отдельно": берём суммарный долг пары и делим на кол-во участников
-    const groupedDebts=buildGroupedDebts(rawDebts);
-    const pairSize=myGrp.members.length;
-    myOwe=groupedDebts.filter(d=>d.fromInfo.key===myKey).map(d=>({...d,amount:Math.round(d.amount/pairSize*100)/100,fromInfo:{key:S.me,isGroup:false,members:[S.me]}}));
-    myOwed=groupedDebts.filter(d=>d.toInfo.key===myKey).map(d=>({...d,amount:Math.round(d.amount/pairSize*100)/100,toInfo:{key:S.me,isGroup:false,members:[S.me]}}));
+    // «Считать отдельно»: мой личный баланс по моим расходам, а не половина долга пары
+    // (раньше: Раф заплатил 10 € за Сёму → показывало «Сёма + Наталья → Вы 5 €»).
+    // Мои партнёры по паре считаются отдельно, остальные пары/семьи — одной строкой, как в общем списке.
+    const gk=name=>{const g=groupOf(name);return g&&g!==myGrp?'grp§'+g.members.slice().sort().join('§'):name};
+    const b2={};Object.entries(bal).forEach(([n,a])=>{const k=gk(n);b2[k]=(b2[k]||0)+a;});
+    const info=k=>k.startsWith('grp§')?{key:k,isGroup:true,members:k.slice(4).split('§')}:{key:k,isGroup:false,members:[k],label:k};
+    const tx=simplify(b2);
+    myOwe=tx.filter(d=>d.from===S.me).map(d=>({fromInfo:info(S.me),toInfo:info(d.to),amount:d.amount}));
+    myOwed=tx.filter(d=>d.to===S.me).map(d=>({fromInfo:info(d.from),toInfo:info(S.me),amount:d.amount}));
   } else {
     myOwe=rawDebts.filter(d=>d.from===S.me).map(d=>({fromInfo:{key:d.from,isGroup:false,members:[d.from]},toInfo:{key:d.to,isGroup:false,members:[d.to]},amount:d.amount}));
     myOwed=rawDebts.filter(d=>d.to===S.me).map(d=>({fromInfo:{key:d.from,isGroup:false,members:[d.from]},toInfo:{key:d.to,isGroup:false,members:[d.to]},amount:d.amount}));
@@ -2879,6 +2943,13 @@ async function saveExpEdit(id){
   if(!e.fromTreasury||!e.splits||!Object.keys(e.splits).length){
     const participants=[...document.querySelectorAll('.ed-check:checked')].map(c=>c.value);
     if(!participants.length){toast(t('toast_select_participants'));return;}
+    // Состав участников изменился, а доли остались от старого состава (Glühwein: 6 человек, а 24 € делилось на 8 по 3 €).
+    // Пересчитываем доли заново для нового состава.
+    const oldSet=e.splits?Object.keys(e.splits).filter(k=>e.splits[k]>0).sort().join('\x1f'):'';
+    if(e.splits&&Object.keys(e.splits).length&&oldSet!==participants.slice().sort().join('\x1f')){
+      const ns=typeof buildUnitSplits==='function'?buildUnitSplits(amount,participants,e.pairReps||{}):null;
+      if(ns)e.splits=ns;else delete e.splits;
+    }
     e.participants=participants;
   }
   e.date=date;
@@ -2929,6 +3000,39 @@ function delExp(id){
 // =======================================================
 // ADD EXPENSE MODAL
 // =======================================================
+// Порядок участников: сначала тот, кто вошёл с этого устройства, дальше по алфавиту
+function byMeThenName(a,b){
+  if(a===S.me)return -1;if(b===S.me)return 1;
+  return String(a).localeCompare(String(b),undefined,{sensitivity:'base'});
+}
+function membersMeFirst(){return [...(S.members||[])].sort((a,b)=>byMeThenName(a.name,b.name))}
+// Фото участника: нажатие увеличивает примерно в 2 раза, повторное нажатие закрывает
+function toggleAvatarZoom(el,ev){
+  if(ev){ev.stopPropagation();ev.preventDefault()}
+  const old=document.getElementById('av-zoom');
+  if(old){const same=old._src===el;old.remove();if(same)return}
+  const bg=el&&getComputedStyle(el).backgroundImage;if(!bg||bg==='none')return;
+  const r=el.getBoundingClientRect(),size=Math.round(Math.max(r.width,36)*2.2);
+  const z=document.createElement('div');z.id='av-zoom';z._src=el;
+  const left=Math.min(Math.max(8,r.left+r.width/2-size/2),innerWidth-size-8);
+  const top=Math.min(Math.max(8,r.top+r.height/2-size/2),innerHeight-size-8);
+  z.style.cssText=`position:fixed;left:${left}px;top:${top}px;width:${size}px;height:${size}px;border-radius:50%;z-index:9999;cursor:zoom-out;box-shadow:0 8px 28px rgba(0,0,0,0.45),0 0 0 3px var(--bg);background-image:${bg};background-size:cover;background-position:center;animation:avZoomIn .15s ease-out`;
+  z.onclick=e=>{e.stopPropagation();z.remove()};
+  document.body.appendChild(z);
+}
+function closeAvatarZoom(){document.getElementById('av-zoom')?.remove()}
+// Увеличенное фото закрывается при прокрутке, при нажатии в любом другом месте
+// (свернуть пару, перейти на другую вкладку), при смене экрана и уходе из приложения
+addEventListener('scroll',closeAvatarZoom,true);
+addEventListener('resize',closeAvatarZoom);
+addEventListener('popstate',closeAvatarZoom);
+addEventListener('hashchange',closeAvatarZoom);
+document.addEventListener('visibilitychange',closeAvatarZoom);
+document.addEventListener('pointerdown',e=>{
+  const z=document.getElementById('av-zoom');if(!z)return;
+  if(e.target===z||(z._src&&z._src.contains(e.target)))return;
+  closeAvatarZoom();
+},true);
 function renderAEModal(){
   // Payer buttons + treasury button
   const pp=document.getElementById('ae-payer');
@@ -2939,7 +3043,7 @@ function renderAEModal(){
         <span style="color:var(--green);font-weight:600;font-size:0.8rem">${t('label_treasury_source')} (${fm(remaining)})</span>
       </div>`
     :'';
-  if(pp)pp.innerHTML=S.members.map(m=>{
+  if(pp)pp.innerHTML=membersMeFirst().map(m=>{
     return `<div class="wp ${m.name===S.me?'on':''}" data-payer="${escHtml(m.name)}" onclick="selPayer(this,this.dataset.payer)">
       <div class="av av-sm" style="background:${ac(m.name)};${avPhoto(m.name)}">${escHtml(m.name[0]||'?')}</div>
       <span style="color:${ac(m.name)};font-weight:600">${escHtml(m.name)}</span>
@@ -2952,7 +3056,7 @@ function renderAEModal(){
 function renderAEParticipants(){
   const ap=document.getElementById('ae-participants');
   if(!ap)return;
-  ap.innerHTML=S.members.map(m=>{
+  ap.innerHTML=membersMeFirst().map(m=>{
     const u=units(m.name);
     return `<label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:7px;border-radius:var(--rxs)">
       <input type="checkbox" class="ae-check" value="${escHtml(m.name)}" style="accent-color:var(--accent);width:15px;height:15px" onchange="renderAEPairOptions()">
@@ -4787,6 +4891,7 @@ function renderSettings(){
   if(leaveBtn)leaveBtn.style.display='';
   document.getElementById('set-name').value=S.trip?.name||'';
   document.getElementById('set-dest').value=S.trip?.dest||'';
+  {const a=document.getElementById('set-start'),b=document.getElementById('set-end');if(a&&b){a.value=S.trip?.startDate||'';b.value=S.trip?.endDate||'';a.disabled=b.disabled=!isTripAdmin();}}
   // Theme button state
   const isLight=document.documentElement.getAttribute('data-theme')==='light';
   const tBtn=document.getElementById('set-theme-btn');
@@ -4998,6 +5103,7 @@ function renderSettingMembers(){
         <span style="font-size:0.72rem;color:var(--t2);margin-left:6px">${m.gender==='f'?t('gender_f'):t('gender_m')}</span>
         ${isAdm(m.name)?'<span style="font-size:0.6rem;background:rgba(108,99,255,0.2);color:var(--ac2);padding:2px 6px;border-radius:4px;font-weight:700;margin-left:5px"><i data-lucide="shield-check" style="width:11px;height:11px;vertical-align:-1px"></i></span>':''}
         ${m.name===S.me?`<span style="font-size:0.65rem;background:var(--aglow);color:var(--ac2);padding:2px 6px;border-radius:4px;font-weight:600;margin-left:5px">${t('badge_you')}</span>`:''}
+        ${m.name!==S.me&&(m.claimed||m.claimed_device)?`<span title="${escHtml(t('badge_taken')||'')}" style="font-size:0.65rem;background:rgba(34,197,94,0.15);color:var(--green);padding:2px 6px;border-radius:4px;font-weight:600;margin-left:5px"><i data-lucide="smartphone" style="width:11px;height:11px;vertical-align:-1px"></i></span>`:''}
         ${S.groups.find(g=>g.members.includes(m.name))?`<span style="font-size:0.65rem;background:rgba(139,127,212,0.18);color:#8b7fd4;padding:2px 6px;border-radius:4px;font-weight:600;margin-left:5px">${S.groups.find(g=>g.members.includes(m.name)).type==='couple'?t('group_badge_couple'):t('group_badge_family')}</span>`:''}
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">
@@ -5010,7 +5116,7 @@ function renderSettingMembers(){
           onclick="toggleMemberAdmin(this.closest('[data-mname]').dataset.mname)" style="${isAdm(m.name)?'color:var(--amber)':''}">
           <i data-lucide="${isAdm(m.name)?'shield-off':'shield-check'}" style="width:13px;height:13px"></i>
         </button>`:''}
-        ${m.claimed_device&&m.name!==S.me?`<button class="btn btn-g btn-sm btn-ic" title="${t('extra_admin_free_device')}" onclick="adminFreeDevice(this.closest('[data-mname]').dataset.mname)" style="color:var(--amber)"><i data-lucide="lock-open" style="width:13px;height:13px"></i></button>`:''}
+        ${(m.claimed||m.claimed_device)&&m.name!==S.me?`<button class="btn btn-g btn-sm btn-ic" title="${t('extra_admin_free_device')}" onclick="adminFreeDevice(this.closest('[data-mname]').dataset.mname)" style="color:var(--amber)"><i data-lucide="lock-open" style="width:13px;height:13px"></i></button>`:''}
         <button class="btn btn-g btn-sm btn-ic" title="${t('title_rename')}" onclick="openRenameMember(this.closest('[data-mname]').dataset.mname)"><i data-lucide="pencil" style="width:13px;height:13px"></i></button>
         ${m.name!==S.me?`<button class="btn btn-g btn-sm btn-ic" title="${t('title_delete')}" onclick="removeMember(this.closest('[data-mname]').dataset.mname)"><i data-lucide="trash-2" style="width:13px;height:13px"></i></button>`:''}
       `:''}
@@ -5345,8 +5451,15 @@ function saveMember(){
   save();closeModal('m-add-mbr');renderAll();renderSettings();toast(t('toast_member_added'))
 }
 
-function saveTripSettings(){
+async function saveTripSettings(){
   if(!isTripAdmin()){toast(t('toast_admin_only'));return}
+  const startDate=document.getElementById('set-start')?.value||'',endDate=document.getElementById('set-end')?.value||'';
+  {const de=tripDatesError(startDate,endDate);if(de){toast(t(de));return}}
+  if((startDate||null)!==(S.trip.startDate||null)||(endDate||null)!==(S.trip.endDate||null)){
+    const r=await saveTripDates(startDate,endDate);
+    if(r.error){toast(t('toast_trip_dates_failed'));return}
+    if(r.local)toast(t('toast_trip_dates_local'));
+  }
   S.trip.name=document.getElementById('set-name').value.trim()||S.trip.name;
   S.trip.dest=document.getElementById('set-dest').value.trim();
   document.getElementById('app-trip-name').textContent=S.trip.name;
@@ -5518,7 +5631,7 @@ async function adminFreeDevice(memberName){
     }
     // Обновляем локально
     const m=S.members.find(m=>m.name===memberName);
-    if(m)m.claimed_device=null;
+    if(m){m.claimed_device=null;m.claimed=false;}
     toast(t('extra_toast_free_device').replace('{name}',memberName));
     renderSettingMembers();
     initializeIcons();
@@ -6755,15 +6868,21 @@ async function loadFromSupabase(tripId){
     const eRes={data:data.expenses},trRes={data:data.treasury};
     if(!tRes.data)return false;
     const _prevCur=S.trip&&S.trip.id===tRes.data.id?S.trip.currency:null;
+    let _prevDates=S.trip&&S.trip.id===tRes.data.id?{s:S.trip.startDate||null,e:S.trip.endDate||null}:null;
+    if(!_prevDates){try{const b=JSON.parse(localStorage.getItem('sw_'+tRes.data.id)||'null');_prevDates=b&&b.trip?{s:b.trip.startDate||null,e:b.trip.endDate||null}:null}catch(_){}}
+    let _dates=null;
+    if('start_date' in tRes.data)_dates={s:tRes.data.start_date||null,e:tRes.data.end_date||null};
+    else{try{const r=await sb.rpc('get_trip_dates',{p_trip_id:tripId,p_member_name:S.me,p_member_key:getMemberKey()});if(r.data?.ok)_dates={s:r.data.start_date||null,e:r.data.end_date||null}}catch(_){}}
+    if(!_dates)_dates=_prevDates||{s:null,e:null}; // база ещё без миграции 028 — оставляем даты этого устройства
     S.trip={id:tRes.data.id,name:tRes.data.name,dest:tRes.data.dest,currency:tRes.data.currency_code||null,
-      secondaryCurrency:tRes.data.secondary_currency_code||null};
+      secondaryCurrency:tRes.data.secondary_currency_code||null,startDate:_dates.s,endDate:_dates.e};
     if(_prevCur&&S.trip.currency&&_prevCur!==S.trip.currency&&!_currencyChangeBusy)
       setTimeout(()=>toast(t('currency_changed_remote').replace('{to}',S.trip.currency)),300);
     setCurrency(S.trip.currency||'EUR');
     const adminList=(mRes.data||[]).filter(m=>m.is_admin).map(m=>m.name);
     S.adminName=adminList[0]||(mRes.data||[])[0]?.name||'';
     S.coAdmins=adminList.slice(1); // остальные admins — co-admins
-    S.members=(mRes.data||[]).map(m=>({name:m.name,gender:m.gender||'m',claimed_device:m.claimed_device||null,photo:validMemberPhoto(m.photo)}));
+    S.members=(mRes.data||[]).map(m=>({name:m.name,gender:m.gender||'m',claimed_device:m.claimed_device||null,claimed:!!(m.claimed||m.claimed_device),photo:validMemberPhoto(m.photo)}));
     S.groups=(gRes.data||[]).map(g=>({id:g.id,type:g.type,label:g.label,members:g.members||[],...(typeof g.together==='boolean'?{together:g.together}:{}),photo:validMemberPhoto(g.photo)}));
     S.expenses=(eRes.data||[]).map(e=>({
       id:e.id,name:e.name,amount:parseFloat(e.amount),

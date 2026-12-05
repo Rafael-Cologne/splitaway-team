@@ -200,14 +200,35 @@ function showExpensePayments(name){
   openModal('m-member-detail');
 }
 
+// Порядок внутри пары/семьи: мужчина, женщина, потом остальные (дети) в порядке добавления.
+// Однополая пара — по алфавиту. (Отдельной отметки «ребёнок» в данных нет.)
+function orderGroupMembers(names){
+  const gender=name=>S.members.find(member=>member.name===name)?.gender==='f'?'f':'m';
+  const abc=(a,b)=>String(a).localeCompare(String(b),undefined,{sensitivity:'base'});
+  const list=[...names];
+  if(list.length===2&&gender(list[0])===gender(list[1]))return list.sort(abc);
+  const man=list.find(name=>gender(name)==='m'),woman=list.find(name=>gender(name)==='f');
+  if(!man||!woman)return list.length===2?list.sort(abc):list;
+  return [man,woman,...list.filter(name=>name!==man&&name!==woman)];
+}
+// Пары/семьи при каждом входе свёрнуты; раскрытие помнится только до перезагрузки
+const participantOpenGroups=new Set();
 function renderMembersList(){
   const list=document.getElementById('d-members');if(!list)return;
+  if(typeof closeAvatarZoom==='function')closeAvatarZoom();
   const shares=calcExpenseShares();
   const ui=readParticipantGroupUi();const groupIds=new Set();
+  const byMe=typeof byMeThenName==='function'?byMeThenName:(a,b)=>String(a).localeCompare(String(b));
   const groups=S.groups.map((group,groupIndex)=>({group,groupIndex,members:group.members.filter(name=>S.members.some(member=>member.name===name))})).filter(entry=>entry.members.length);
+  groups.forEach(entry=>{entry.members=orderGroupMembers(entry.members)});
   const groupedNames=new Set(groups.flatMap(entry=>entry.members));
   S.members.filter(member=>!groupedNames.has(member.name)).forEach(member=>groups.push({group:null,groupIndex:null,members:[member.name]}));
-  const visible=ui.all?groups:groups.slice(0,2);
+  // Первым — тот, кто вошёл с этого устройства (или его пара/семья), дальше по алфавиту
+  const hasMe=entry=>entry.members.includes(S.me);
+  groups.sort((a,b)=>hasMe(a)!==hasMe(b)?(hasMe(a)?-1:1):byMe(a.members[0],b.members[0]));
+  // Весь список развёрнут, пока участник сам его не свернёт
+  const showAll=ui.all!==false;
+  const visible=showAll?groups:groups.slice(0,2);
   const header=list.previousElementSibling;
   if(header?.classList.contains('sec-hd')){
     let count=header.querySelector('.participant-count');
@@ -218,7 +239,7 @@ function renderMembersList(){
   }
   list.innerHTML=visible.map(({group,groupIndex,members},index)=>{
     const id=group?.id||`solo:${members[0]}`;groupIds.add(id);
-    const expanded=Object.prototype.hasOwnProperty.call(ui,id)?!!ui[id]:index===0;
+    const expanded=participantOpenGroups.has(id);
     const representative=group?getGrpRep(group):members[0];
     const title=group?(group.type==='couple'?members.join(' + '):(customFamilyLabel(group)||members.join(' + '))):members[0];
     const type=group?(group.type==='couple'?sw('couple'):sw('family')):sw('member');
@@ -236,19 +257,26 @@ function renderMembersList(){
       </div>
       <div class="participant-details" ${expanded?'':'hidden'}>${detail}</div>
     </div>`;
-  }).join('')+(groups.length>2?`<button type="button" class="participant-show-all">${ui.all?sw('collapse_list'):`${t('btn_view_all')} (${groups.length}) ›`}</button>`:'');
+  }).join('')+(groups.length>2?`<button type="button" class="participant-show-all">${showAll?sw('collapse_list'):`${t('btn_view_all')} (${groups.length}) ›`}</button>`:'');
   list.querySelectorAll('[data-group-id]').forEach(button=>button.onclick=()=>{
     const id=button.dataset.groupId;
     const detail=button.closest('.participant-group')?.querySelector('.participant-details');
     if(!detail)return;
+    if(typeof closeAvatarZoom==='function')closeAvatarZoom();
     const expanded=button.getAttribute('aria-expanded')!=='true';
     button.setAttribute('aria-expanded',String(expanded));button.querySelector('.participant-chevron').textContent=expanded?'⌄':'›';detail.hidden=!expanded;
-    ui[id]=expanded;saveParticipantGroupUi(ui);
+    if(expanded)participantOpenGroups.add(id);else participantOpenGroups.delete(id);
   });
   list.querySelectorAll('[data-member-name]').forEach(button=>button.onclick=()=>showParticipantExpenses(button.dataset.memberName));
+  // Нажатие на фото — увеличить/закрыть, не открывая расходы
+  list.querySelectorAll('.participant-person-av .people-icon,.participant-symbol .people-icon').forEach(icon=>{
+    if(getComputedStyle(icon).backgroundImage.indexOf('url(')<0||!/background-image:\s*url/.test(icon.getAttribute('style')||''))return;
+    icon.classList.add('av-zoomable');
+    icon.addEventListener('click',event=>{if(typeof toggleAvatarZoom==='function')toggleAvatarZoom(icon,event)});
+  });
   list.querySelectorAll('[data-group-detail-index]').forEach(button=>button.onclick=()=>showGroupExpenseDetail(Number(button.dataset.groupDetailIndex)));
   initializeIcons(list);
-  const more=list.querySelector('.participant-show-all');if(more)more.onclick=()=>{ui.all=!ui.all;saveParticipantGroupUi(ui);renderMembersList()};
+  const more=list.querySelector('.participant-show-all');if(more)more.onclick=()=>{ui.all=!showAll;saveParticipantGroupUi(ui);renderMembersList()};
 }
 
 const groupStyle=document.createElement('style');
@@ -260,6 +288,7 @@ groupStyle.textContent=`
 .participant-name{min-width:0;flex:1}.participant-name strong,.participant-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.participant-name small{white-space:normal;overflow-wrap:anywhere;line-height:1.3}.participant-name strong{font-size:.82rem}.participant-name small{font-size:.68rem;color:var(--t2);margin-top:3px}
 .participant-share{background:none;border:0;color:var(--text);font:inherit;text-align:right;flex:none;padding:10px 11px 10px 3px}.participant-share strong,.participant-share small{display:block;white-space:nowrap}.participant-share strong{font-family:var(--mono);font-size:.78rem}.participant-share small{font-size:.62rem;color:var(--t2);margin-top:3px}
 .participant-chevron{color:var(--t2)}
+.av-zoomable{cursor:zoom-in}
 .participant-details{padding:0 12px 10px 48px}.participant-details[hidden]{display:none}
 .participant-person{display:flex;align-items:center;gap:9px;min-width:0}.participant-person-av .people-icon-wrap,.participant-person-av .people-icon{width:30px;height:30px}.participant-person-av .people-count{display:none}
 .participant-payment{width:100%;background:none;border:0;border-top:1px solid var(--b1);color:var(--text);font:inherit;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:10px 0;font-size:.77rem}.participant-payment span small{display:block;color:var(--t2);font-size:.66rem;margin-top:3px}.participant-payment strong{font-family:var(--mono);white-space:nowrap}

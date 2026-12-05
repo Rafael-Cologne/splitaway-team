@@ -2,4 +2,4 @@
 const SUPABASE_URL = 'https://zuuaniwpvnlsjmyajesn.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_YrvHwkixUWiVdTOsWgFMJA_ockGmzrA';
 // Separate team site for participant invitations and native requests.
-const TEAM_APP_URL = 'https://splitaway-team.netlify.app';
+const TEAM_APP_URL = 'https://useaway-team.netlify.app';
