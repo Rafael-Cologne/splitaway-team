@@ -163,6 +163,7 @@
     .dy-mic{position:absolute;right:8px;top:8px;width:38px;height:38px;border-radius:12px;border:0;background:var(--dy-soft);color:var(--dy-ac);display:flex;align-items:center;justify-content:center;cursor:pointer}
     .dy-mic.rec{background:#FFE4E6;color:#E5484D}
     .dy-mic svg{width:20px;height:20px}
+    .dy-dl{position:absolute;right:8px;top:52px;width:38px;height:26px;border-radius:9px;border:0;background:var(--dy-soft);color:var(--dy-ac);font:inherit;font-size:.68rem;font-weight:800;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none;padding:0;cursor:pointer}
     .dy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
     .dy-grid>div{position:relative;aspect-ratio:1/.85;border-radius:16px;background:var(--dy-soft) center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--dy-ac)}
     .dy-grid>div svg{width:26px;height:26px}
@@ -235,6 +236,16 @@
     }));
   }
 
+  // ---------- Язык диктовки ----------
+  const DICT_KEY = 'st_dy_dict_lang';
+  const DICT = { ru: 'ru-RU', en: 'en-US', de: 'de-DE', fr: 'fr-FR', it: 'it-IT', es: 'es-ES', pt: 'pt-PT', pl: 'pl-PL', el: 'el-GR', tr: 'tr-TR',
+    uk: 'uk-UA', sr: 'sr-RS', hr: 'hr-HR', cs: 'cs-CZ', nl: 'nl-NL', sv: 'sv-SE', he: 'he-IL', ar: 'ar-SA', zh: 'zh-CN', ja: 'ja-JP' };
+  const appLang = () => { try { return (typeof getLang === 'function' ? getLang() : 'ru').slice(0, 2); } catch (_) { return 'ru'; } };
+  const dictLang = () => { let v = ''; try { v = localStorage.getItem(DICT_KEY) || ''; } catch (_) {} return Object.values(DICT).includes(v) ? v : (DICT[appLang()] || 'ru-RU'); };
+  const dictOptions = () => {
+    let dn = null; try { dn = new Intl.DisplayNames([appLang()], { type: 'language' }); } catch (_) {}
+    return Object.entries(DICT).map(([k, code]) => `<option value="${code}" title="${esc(dn ? dn.of(k) : k)}">${k.toUpperCase()}</option>`).join('');
+  };
   STHub.registerService('diary', ctx => {
     const trip = ctx.trip || {};
     let entries = ctx.store.get('entries', []);
@@ -415,7 +426,8 @@
             <div class="dy-f"><i data-lucide="calendar"></i><select id="dy-d">${ds.map(x => `<option value="${x}"${x === draft.date ? ' selected' : ''}>${esc(dayLabel(x))}${entryOf(x) && x !== d ? ' · есть запись' : ''}</option>`).join('')}</select></div>
             <div class="dy-f"><i data-lucide="type"></i><input id="dy-title" maxlength="80" placeholder="Заголовок дня, например «Великая стена»" value="${esc(draft.title)}"></div>
             <div class="dy-ta"><textarea id="dy-text" placeholder="Что сегодня произошло?">${esc(draft.text)}</textarea>
-              <button class="dy-mic" type="button" data-a="dict" aria-label="Диктовать"><i data-lucide="mic"></i></button></div>
+              <button class="dy-mic" type="button" data-a="dict" aria-label="Диктовать"><i data-lucide="mic"></i></button>
+              <select class="dy-dl" id="dy-dl" aria-label="Язык диктовки">${dictOptions()}</select></div>
             <div class="dy-grid">${draft.photos.map((p, i) => `<div${p.type === 'photo' ? ` data-m="t_${p.id}"` : ''}>${p.type === 'video' ? '<i data-lucide="film"></i>' : ''}<button type="button" data-x="${i}" aria-label="Убрать"><i data-lucide="x"></i></button></div>`).join('')}<button type="button" data-a="add" aria-label="Добавить фото или видео"><i data-lucide="plus"></i></button></div>
             <input type="file" id="dy-file" accept="image/*,video/*" multiple hidden>
             <div class="dy-card dy-rows">
@@ -444,23 +456,60 @@
           body.querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', () => { draft.mood = draft.mood === b.dataset.md ? '' : b.dataset.md; re(); }));
           body.querySelector('[data-a="save"]').addEventListener('click', () => submit());
           // диктовка текста (распознавание речи браузера, бесплатно)
-          const mic = body.querySelector('[data-a="dict"]');
-          mic.addEventListener('click', () => {
-            if (rec) { stopRec(); return; }
+          // Язык — язык приложения или выбранный (запоминается). Только итоговые фразы (isFinal) с resultIndex:
+          // Chrome на Android иначе повторяет текст. После паузы распознавание само перезапускается, пока не нажать «стоп».
+          const mic = body.querySelector('[data-a="dict"]'), dl = v('dy-dl');
+          dl.value = dictLang();
+          dl.addEventListener('change', () => { try { localStorage.setItem(DICT_KEY, dl.value); } catch (_) {} if (rec) { stopRec(); startDict(); } });
+          const startDict = () => {
             const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SR) { ctx.toast('Этот браузер не умеет распознавать речь — используйте «Аудиозаметку» на странице дня'); return; }
-            const ta = v('dy-text'), base = ta.value ? ta.value.replace(/\s*$/, ' ') : '';
-            rec = new SR(); rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = true;
-            rec.onresult = ev => { let t = ''; for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript; ta.value = base + t; };
-            rec.onend = () => { rec = null; mic.classList.remove('rec'); };
-            rec.onerror = ev => { if (ev.error === 'not-allowed') ctx.toast('Разрешите доступ к микрофону'); };
-            try { rec.start(); mic.classList.add('rec'); ctx.toast('Говорите — текст появится в записи'); } catch (_) { rec = null; }
-          });
+            const ta = v('dy-text');
+            const st = { want: true, base: ta.value ? ta.value.replace(/\s*$/, ' ') : '', fin: '', fails: 0 };
+            const show = interim => { ta.value = st.base + st.fin + (interim ? (st.fin ? ' ' : '') + interim : ''); };
+            const addFinal = t => {
+              t = String(t || '').trim(); if (!t) return;
+              const f = st.fin.trim(), fl = f.toLowerCase(), tl = t.toLowerCase();
+              if (f && tl.startsWith(fl)) st.fin = t;            // Android прислал фразу целиком заново
+              else if (f && fl.endsWith(tl)) return;             // тот же кусок второй раз
+              else st.fin = (f ? f + ' ' : '') + t;
+              if (/^[.!?…]?$/.test(st.base.trim().slice(-1)) && st.fin) st.fin = st.fin.charAt(0).toUpperCase() + st.fin.slice(1);
+            };
+            const run = () => {
+              const r = new SR(); rec = r; rec._st = st;
+              r.lang = dl.value || dictLang(); r.interimResults = true; r.maxAlternatives = 1;
+              r.continuous = !/android/i.test(navigator.userAgent);
+              r.onresult = ev => {
+                let interim = '';
+                for (let i = ev.resultIndex; i < ev.results.length; i++) {
+                  const res = ev.results[i];
+                  if (res.isFinal) addFinal(res[0].transcript); else interim += res[0].transcript;
+                }
+                st.fails = 0; show(interim.trim());
+              };
+              r.onerror = ev => {
+                const er = ev && ev.error;
+                if (er === 'not-allowed' || er === 'service-not-allowed') { st.want = false; ctx.toast('Разрешите доступ к микрофону'); }
+                else if (er === 'language-not-supported') { st.want = false; ctx.toast('Этот язык не распознаётся на устройстве — выберите другой язык диктовки'); }
+                else if (er === 'network') { st.want = false; ctx.toast('Для диктовки нужен интернет'); }
+                else st.fails++;
+              };
+              r.onend = () => {
+                show('');
+                if (st.want && rec === r && st.fails < 5) { setTimeout(() => { if (st.want && rec === r) { try { run(); } catch (_) { finish(); } } }, 200); return; }
+                if (rec === r) finish();
+              };
+              r.start();
+            };
+            const finish = () => { st.want = false; rec = null; mic.classList.remove('rec'); };
+            try { run(); mic.classList.add('rec'); ctx.toast('Говорите — текст появится в записи'); } catch (_) { finish(); }
+          };
+          mic.addEventListener('click', () => { if (rec) { stopRec(); return; } startDict(); });
           screen._read = read;
           submit._read = read;
         }
       });
-      function stopRec() { if (rec) { try { rec.stop(); } catch (_) {} rec = null; } }
+      function stopRec() { if (rec) { const r = rec; if (r._st) r._st.want = false; rec = null; try { r.stop(); } catch (_) {} const m = document.querySelector('.dy-mic'); if (m) m.classList.remove('rec'); } }
       function submit() {
         submit._read && submit._read(); stopRec();
         const empty = !draft.title && !draft.text.trim() && !draft.photos.length && !draft.place && !draft.expenses.length && !draft.rating && !draft.mood && !draft.audio.length;
