@@ -215,8 +215,9 @@
   const CITY_TTL = 7 * 86400000;
   const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://z.overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
   const lsKey = key => 'st_guide_city10_' + key;
-  const lsRead = key => { try { const v = JSON.parse(localStorage.getItem(lsKey(key)) || 'null'); return v && Date.now() - v.t < CITY_TTL ? v.data : null; } catch (_) { return null; } };
-  const lsWrite = (key, data) => { try { localStorage.setItem(lsKey(key), JSON.stringify({ t: Date.now(), data })); } catch (_) {} };
+  const lsRead = key => { try { const v = JSON.parse(localStorage.getItem(lsKey(key)) || 'null'); if (!v || Date.now() - v.t >= CITY_TTL || !v.data) return null; delete v.data.ovPromise; v.data.osmPending = false; return v.data; } catch (_) { return null; } };
+  // ovPromise — живое обещание, в хранилище превращается в {} и ломает «.then» при следующем открытии
+  const lsWrite = (key, data) => { try { const d = Object.assign({}, data); delete d.ovPromise; d.osmPending = false; localStorage.setItem(lsKey(key), JSON.stringify({ t: Date.now(), data: d })); } catch (_) {} };
 
   const PLUG_MAP = [
     [/europlug|type\s*c\b/i, 'C'],
@@ -1349,7 +1350,7 @@
         state.osmLoading = Boolean(data.osmPending);
         ctx.store.set('lastCity', clean);
         screen.refresh();
-        if (data.ovPromise) {
+        if (data.ovPromise && typeof data.ovPromise.then === 'function') {
           data.ovPromise.then(() => {
             if (!state.alive || state.data !== data) return;
             state.osmLoading = false;
@@ -1368,10 +1369,11 @@
       }
     }
 
-    function detectByGeolocation(screen, silent) {
+    function detectByGeolocation(screen, silent, onFail) {
+      const fail = () => { if (typeof onFail === 'function') { const f = onFail; onFail = null; f(); } };
       if (!('geolocation' in navigator)) {
         if (!silent) ctx.toast('Геолокация недоступна');
-        return;
+        fail(); return;
       }
       if (!silent) {
         state.loading = true;
@@ -1380,21 +1382,23 @@
       }
       navigator.geolocation.getCurrentPosition(async pos => {
         if (!state.alive) return;
+        state.me = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         try {
           const r = await fetchJSON(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&accept-language=${encodeURIComponent(lang)}`, null, 8000);
           const a = r?.address || {};
           const city = (a.city || a.town || a.village || a.municipality || a.state || '').trim();
           if (city) {
+            onFail = null;
             loadCity(city, screen);
           } else {
             state.loading = false;
             if (!silent) ctx.toast('Не удалось определить город');
-            screen.refresh();
+            screen.refresh(); fail();
           }
         } catch (_) {
           state.loading = false;
           if (!silent) ctx.toast('Не удалось определить город');
-          screen.refresh();
+          screen.refresh(); fail();
         }
       }, () => {
         state.loading = false;
@@ -1402,7 +1406,8 @@
           ctx.toast('Нет доступа к геолокации');
           screen.refresh();
         }
-      }, { timeout: 8000 });
+        fail();
+      }, { timeout: 8000, maximumAge: 300000, enableHighAccuracy: false });
     }
 
     function enrichVisibleHours(places, body) {
@@ -1547,7 +1552,14 @@
         state.markersById.set(p.id, marker);
       });
 
-      if (list.length > 0 && state.markersById.size > 0) {
+      // «Вы здесь» — синяя точка; если вы в этом городе, карта открывается на вашем месте
+      if (state.me) {
+        L.circleMarker([state.me.lat, state.me.lon], { radius: 9, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }).addTo(state.markersLayer).bindTooltip(ui('Вы здесь'));
+      }
+      const meNear = state.me && state.data && Math.abs(state.me.lat - state.data.lat) < 0.35 && Math.abs(state.me.lon - state.data.lon) < 0.5;
+      if (meNear) {
+        state.map.setView([state.me.lat, state.me.lon], 15);
+      } else if (list.length > 0 && state.markersById.size > 0) {
         const bounds = L.latLngBounds(list.map(p => [p.lat, p.lon]));
         state.map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
       } else if (state.data) {
@@ -1944,10 +1956,14 @@
     });
 
     // Сначала место текущей поездки, затем сохранённый поиск или геолокация.
-    if (initialCity && !state.data) {
-      loadCity(initialCity, screenApi, fallbackCity, tripPlace !== tripDest ? tripDest : '');
-    } else if (!initialCity && !state.data) {
-      detectByGeolocation(screenApi, true);
+    // Сначала ваше местоположение (город, где вы сейчас); нет доступа к геолокации — место поездки или прошлый поиск.
+    if (!state.data) {
+      state.loading = true; screenApi.refresh();
+      detectByGeolocation(screenApi, true, () => {
+        if (!state.alive || state.data) return;
+        if (initialCity) loadCity(initialCity, screenApi, fallbackCity, tripPlace !== tripDest ? tripDest : '');
+        else { state.loading = false; screenApi.refresh(); }
+      });
     }
   });
 })();
