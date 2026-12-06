@@ -464,8 +464,9 @@
       : `<div class="hub-empty">${esc(tx('nothing'))}</div>`;
   }
 
-  // Даты поездки — из модуля «Календарь», если указаны
+  // Даты поездки: общие (из поездки, миграция 028), иначе — старые даты модуля «Календарь» на этом телефоне
   function tripDates(id) {
+    try { const t = (JSON.parse(localStorage.getItem('sw_' + id)) || {}).trip; if (t && t.startDate) return { start: t.startDate, end: t.endDate || t.startDate }; } catch (_) {}
     try { const d = JSON.parse(localStorage.getItem('st_mod_calendar_' + id + '_dates')); return d && d.start ? d : null; } catch (_) { return null; }
   }
   function rangeText(a, b) {
