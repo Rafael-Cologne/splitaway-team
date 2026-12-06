@@ -45,8 +45,12 @@
     return (t.match(/[A-Za-zÀ-žА-Яа-яЁёΑ-Ωα-ωάέήίόύώ]/g) || []).length / t.length;
   }
   // типичный шум OCR в числах: «200 , 00» → «200,00», «4 §50» → «4 550», «4O0» → «400»
+  const DIGIT = { H: '4', h: '4', O: '0', o: '0', D: '0', Q: '0', I: '1', l: '1', '|': '1', S: '5', s: '5', '§': '5', B: '8', Z: '2', z: '2', G: '6', b: '6' };
   function fixNumbers(line) {
     return line
+      .replace(/‚/g, ',')
+      // сумма в колонке, прочитанная буквами: «Hoo , 00» → «400,00» (только последняя колонка перед копейками)
+      .replace(/(\s{2,})([0-9HhOoDQIl|SsZzGb§ ]{2,9}?)\s*([.,])\s*(\d{2})\s*$/, (m, sp, n, sep, c) => /[0-9]/.test(n) || /^[HhOoDQIlSsZzGb§]{2,5}$/.test(n) ? sp + n.replace(/[^0-9 ]/g, ch => DIGIT[ch] || ch) + sep + c : m)
       .replace(/(\d)\s*([.,])\s+(\d{2})(?!\d)/g, '$1$2$3').replace(/(\d)\s+([.,])\s*(\d{2})(?!\d)/g, '$1$2$3')
       .replace(/(\d)[§](?=\d)|(?<=\d\s?)§(?=\d)/g, (m, d) => (d || '') + '5').replace(/§(?=\d{2}[.,]\d{2})/g, '5')
       .replace(/(?<=\d)[Oo](?=\d)|(?<=\d)[Oo](?=[.,]\d{2})/g, '0');
@@ -129,7 +133,9 @@
     }
     // ── сверка с суммой чека ──
     const disc = discounts.reduce((s, d) => s + cents(d.amount), 0);
-    const target = subtotal != null ? cents(subtotal) : (total != null ? cents(total) - disc : null);
+    // «Итого» и скидка читаются надёжнее, чем «Полная сумма» (20 060 вместо 20 050): если они не сходятся — верим итогу
+    let target = subtotal != null ? cents(subtotal) : (total != null ? cents(total) - disc : null);
+    if (subtotal != null && total != null && disc && cents(subtotal) + disc !== cents(total)) target = cents(total) - disc;
     const sum = () => items.reduce((s, it) => s + cents(it.totalPrice), 0);
     let reconciled = target != null && sum() === target;
     if (target != null && !reconciled && items.length) {
@@ -244,7 +250,13 @@
         const text2 = await readReceiptImage(f, 'ru', half(0.5, 1));
         const r2 = parseReceiptOcr(text2);
         if ((r2.reconciled && !result.reconciled) || (!result.reconciled && r2.total != null && result.total == null) ||
-            (r2.reconciled === result.reconciled && r2.items.length > result.items.length)) { result = r2; text = text2; }
+            (r2.reconciled === result.reconciled && r2.items.length > result.items.length)) {
+          // цены — из сошедшегося прохода, а латинские названия — из первого, если строки совпадают по порядку
+          // («Bor Moskovski» лучше, чем «Вог&& Mosikovski»; кириллическое «XpeHoByxa» из латинской модели не берём)
+          const cyr = n => /[А-Яа-яЁё]/.test(n), garbled = n => /[a-z][A-Z][a-z]/.test(n) || /[^\p{L}\p{N}\s.,%/&'+()\-]/u.test(n);
+          if (r2.items.length === result.items.length) r2.items.forEach((it, i) => { const n1 = result.items[i].name; if (cyr(it.name) && !cyr(n1) && !garbled(n1)) it.name = n1; });
+          result = r2; text = text2;
+        }
       } catch (_) {}
     }
     return { success: true, parsedResult: result, rawText: text };
