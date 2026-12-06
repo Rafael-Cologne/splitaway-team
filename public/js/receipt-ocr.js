@@ -253,7 +253,7 @@
             (r2.reconciled === result.reconciled && r2.items.length > result.items.length)) {
           // цены — из сошедшегося прохода, а латинские названия — из первого, если строки совпадают по порядку
           // («Bor Moskovski» лучше, чем «Вог&& Mosikovski»; кириллическое «XpeHoByxa» из латинской модели не берём)
-          const cyr = n => /[А-Яа-яЁё]/.test(n), garbled = n => /[a-z][A-Z][a-z]/.test(n) || /[^\p{L}\p{N}\s.,%/&'+()\-]/u.test(n);
+          const cyr = n => /[А-Яа-яЁё]/.test(n), garbled = n => /[a-z][A-Z][a-z]/.test(n);
           if (r2.items.length === result.items.length) r2.items.forEach((it, i) => { const n1 = result.items[i].name; if (cyr(it.name) && !cyr(n1) && !garbled(n1)) it.name = n1; });
           result = r2; text = text2;
         }
