@@ -993,6 +993,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
         <span style="font-weight:600" data-i18n="mo_total_label">Итого:</span>
         <span style="font-family:var(--mono);font-weight:700;font-size:1.1rem;color:var(--green)" id="mo-total">0,00 €</span>
       </div>
+      <div id="mo-cur-switch" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;font-size:0.8rem;padding:0 2px"></div>
       <div id="mo-receipt-check" style="display:none;font-size:0.78rem;padding:0 2px"></div>
       <div id="mo-person-sum" style="display:none"></div>
       <!-- Expense name -->
@@ -4382,7 +4383,7 @@ let _moItems=[];// parsed items for current order
 
 let _moListenerAdded=false;
 function openMyOrder(){
-  _moItems=[];_moReceiptTotal=null;_moDate=null;
+  _moItems=[];_moReceiptTotal=null;_moDate=null;_moCur=null;_moRate=null;
   document.getElementById('mo-txt').value='';
   const _scb=document.getElementById('mo-scan-btn');if(_scb)_scb.style.display=canScanReceipt()?'flex':'none';
   const _scs=document.getElementById('mo-scan-status');if(_scs){_scs.style.display='none';_scs.textContent='';}
@@ -4395,6 +4396,7 @@ function openMyOrder(){
   if(n0)n0.value='';if(p0)p0.value='';
   // позиции вводятся в основной валюте поездки — её знак рядом с полем «Сумма»
   document.querySelectorAll('.mo-item-cur').forEach(el=>{el.textContent=getCurrencySymbol(S.trip?.currency||getCurrency())});
+  renderMoCur();
   // Event delegation for items list (once)
   if(!_moListenerAdded){
     document.getElementById('mo-items-list').addEventListener('click',moItemsClick);
@@ -4520,6 +4522,30 @@ function renderMoItems(){
 }
 // b42: итог, проверка с итогом чека и «кто сколько»
 let _moReceiptTotal=null,_moDate=null;
+// Валюта чека: основная валюта поездки или дополнительная (динары в Сербии и т. п.).
+// Позиции вводятся в валюте чека; при сохранении сумма пересчитывается в основную по курсу (как обычный расход в другой валюте).
+let _moCur=null,_moRate=null;
+const moBase=()=>S.trip?.currency||getCurrency();
+const moCode=()=>_moCur||moBase();
+const moFm=v=>fm(v,moCode());
+function setMoCur(code){
+  _moCur=code&&code!==moBase()?code:null;_moRate=null;
+  document.querySelectorAll('.mo-item-cur').forEach(el=>{el.textContent=getCurrencySymbol(moCode())});
+  renderMoCur();if(typeof updateMoSummary==='function')updateMoSummary();
+  if(_moCur&&window.SplitawayFx?.requestLatestRate){
+    const want=_moCur;
+    window.SplitawayFx.requestLatestRate(want,moBase(),new AbortController().signal).then(q=>{if(_moCur===want&&q?.rate>0){_moRate=q;renderMoCur();}}).catch(()=>{});
+  }
+}
+function renderMoCur(){
+  const el=document.getElementById('mo-cur-switch');if(!el)return;
+  const extra=S.trip?.secondaryCurrency;
+  if(!extra||extra===moBase()){el.style.display='none';return}
+  el.style.display='flex';
+  const btn=c=>`<button type="button" class="btn btn-sm ${moCode()===c?'btn-p':'btn-g'}" style="padding:5px 10px" onclick="setMoCur('${c}')">${typeof currencyFlag==='function'?currencyFlag(c)+' ':''}${c}</button>`;
+  const rate=_moCur&&_moRate?`<span style="color:var(--t2)">1 ${moBase()} = ${(1/_moRate.rate).toLocaleString(fmtLocale(),{maximumFractionDigits:2})} ${_moCur}</span>`:'';
+  el.innerHTML=`<span style="color:var(--t2)">${t('mo_receipt_currency')}</span>${btn(moBase())}${btn(extra)}${rate}`;
+}
 function _moCents(v){return Math.round((Number(v)||0)*100)}
 function moPersonCents(items){
   const per={};
@@ -4533,13 +4559,13 @@ function moPersonCents(items){
 function updateMoSummary(){
   updateMoSaveState();
   const total=_moItems.reduce((s,it)=>s+_moCents(it.price),0);
-  const totEl=document.getElementById('mo-total');if(totEl)totEl.textContent=fm(total/100);
+  const totEl=document.getElementById('mo-total');if(totEl)totEl.textContent=moFm(total/100);
   const chk=document.getElementById('mo-receipt-check');
   if(chk){
     if(_moReceiptTotal!=null&&_moItems.length){
       const ok=_moCents(_moReceiptTotal)===total;
       chk.style.display='block';chk.style.color=ok?'var(--green)':'var(--amber)';
-      chk.textContent=(t('order_receipt_total').replace('{total}',fm(_moReceiptTotal)))+' · '+(ok?t('order_receipt_match'):t('order_receipt_mismatch').replace('{items}',fm(total/100)).replace('{total}',fm(_moReceiptTotal)));
+      chk.textContent=(t('order_receipt_total').replace('{total}',moFm(_moReceiptTotal)))+' · '+(ok?t('order_receipt_match'):t('order_receipt_mismatch').replace('{items}',moFm(total/100)).replace('{total}',moFm(_moReceiptTotal)));
     }else chk.style.display='none';
   }
   const ps=document.getElementById('mo-person-sum');
@@ -4550,8 +4576,8 @@ function updateMoSummary(){
     ps.style.display='block';
     ps.innerHTML=`<div style="padding:10px 12px;background:var(--s1);border:1px solid var(--b1);border-radius:var(--rsm)">
       <div style="font-size:0.68rem;color:var(--t3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px">${t('bal_breakdown_by_members')}</div>
-      ${names.map(n=>`<div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:3px"><span style="color:${ac(n)};font-weight:600">${escHtml(n)}</span><span style="font-family:var(--mono);font-weight:600">${fm(per[n]/100)}</span></div>`).join('')}
-      ${unassigned.length?`<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--amber);margin-top:4px"><span>${t('order_unassigned_label').replace('{n}',unassigned.length)}</span><span style="font-family:var(--mono)">${fm(unassigned.reduce((s,it)=>s+_moCents(it.price),0)/100)}</span></div>`:''}
+      ${names.map(n=>`<div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:3px"><span style="color:${ac(n)};font-weight:600">${escHtml(n)}</span><span style="font-family:var(--mono);font-weight:600">${moFm(per[n]/100)}</span></div>`).join('')}
+      ${unassigned.length?`<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--amber);margin-top:4px"><span>${t('order_unassigned_label').replace('{n}',unassigned.length)}</span><span style="font-family:var(--mono)">${moFm(unassigned.reduce((s,it)=>s+_moCents(it.price),0)/100)}</span></div>`:''}
     </div>`;
   }
 }
@@ -4579,6 +4605,15 @@ function receiptItemsFromScan(result,rawText){
 function loadReceiptIntoOrder(items,result,name){
   _moItems=[..._moItems.filter(it=>!it.fromScan),...items];
   _moReceiptTotal=Number(result?.total)>0?Math.round(Number(result.total)*100)/100:null;
+  // валюта чека: указана на чеке — берём её; нет — суммы в тысячах при дополнительной валюте с курсом ≥ 10 (RSD, HUF, CZK…) → она
+  const extra=S.trip?.secondaryCurrency,base=moBase();
+  if(extra&&extra!==base){
+    const tot=_moReceiptTotal||items.reduce((a,it)=>a+(Number(it.price)||0),0);
+    const rate=typeof expenseViewRate==='function'?expenseViewRate():null;
+    const big=rate?rate>=10&&tot>=Math.max(300,rate*15):tot>=1000;
+    const code=result?.currency===extra||(result?.currency!==base&&big)?extra:base;
+    if(code!==moCode())setMoCur(code);
+  }
   if(result?.date){const p=String(result.date).match(/(\d{2})[./](\d{2})[./](\d{2,4})/);if(p){const yr=p[3].length===2?'20'+p[3]:p[3];_moDate=`${yr}-${p[2]}-${p[1]}`;}}
   const en=document.getElementById('mo-exp-name');
   if(en&&!en.value)en.value=name||result?.merchant||t('default_receipt_name')||t('default_order_name');
@@ -4646,6 +4681,15 @@ function addMoItemManual(fromHint){
 }
 
 function saveMyOrder(){
+  // чек в другой валюте: сначала нужен курс к основной валюте поездки
+  if(_moCur&&!_moRate){
+    if(!window.SplitawayFx?.requestLatestRate){toast(t('mo_rate_unavailable'));return}
+    const want=_moCur;toast(t('mo_rate_loading'));
+    window.SplitawayFx.requestLatestRate(want,moBase(),new AbortController().signal)
+      .then(q=>{if(_moCur!==want)return;if(q?.rate>0){_moRate=q;renderMoCur();saveMyOrder();}else toast(t('mo_rate_unavailable'));})
+      .catch(()=>toast(t('mo_rate_unavailable')));
+    return;
+  }
   // Защита от двойного нажатия (по аналогии с doSettleGroupedDebt) —
   // без неё быстрый двойной тап создаёт два одинаковых расхода по заказу.
   if(_saveMyOrderPending)return;
@@ -4668,7 +4712,7 @@ function saveMyOrder(){
   const total=_assigned.reduce((s,it)=>s+_moCents(it.price),0)/100;
   if(total<=0){toast(t('toast_order_amount_zero'));return}
   const fromTreasury=payer==='_treasury';
-  if(fromTreasury&&total>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
+  if(fromTreasury&&(_moCur&&_moRate?.rate>0?total*_moRate.rate:total)>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
   // Рассчитываем personalized splits из позиций
   const splits={};
   Object.entries(moPersonCents(_assigned)).forEach(([n,c])=>{splits[n]=c/100;});
@@ -4686,18 +4730,28 @@ function saveMyOrder(){
       splits[maxKey]=Math.round((splits[maxKey]+residual)*100)/100;
     }
   }
+  // пересчёт в основную валюту: доли — копейка в копейку (наибольший остаток), сумма = сумме долей
+  let amount=total,fxMeta={},conv=v=>v;
+  if(_moCur&&_moRate?.rate>0){
+    const k=_moRate.rate,baseTotal=Math.round(Math.round(total*100)*k),keys=Object.keys(splits);
+    const raw=keys.map(n=>Math.round(splits[n]*100)*k),fl=raw.map(Math.floor);let rest=baseTotal-fl.reduce((a,b)=>a+b,0);
+    raw.map((v,i)=>[v-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(rest>0){fl[i]++;rest--;}});
+    keys.forEach((n,i)=>{splits[n]=fl[i]/100;});
+    amount=baseTotal/100;conv=v=>Math.round(v*100*k)/100;
+    fxMeta={originalAmount:total,originalCurrency:_moCur,baseCurrency:moBase(),fxRate:k,fxRateDate:_moRate.asOf||today(),fxRateSource:_moRate.source||'',fxRateManual:false};
+  }
   const participants=Object.keys(splits);
   const exp={
-    id:uid(),name,amount:total,comment:'',date:_moDate||today(),
+    id:uid(),name,amount,comment:'',date:_moDate||today(),...fxMeta,
     paidBy:fromTreasury?'_treasury':payer,
     participants,splits,fromTreasury,createdBy:S.me||null,
-    items:_assigned.map(it=>({name:String(it.name).trim(),price:_moCents(it.price)/100,qty:it.qty||1,assignees:it.assignees}))
+    items:_assigned.map(it=>({name:String(it.name).trim(),price:conv(_moCents(it.price)/100),qty:it.qty||1,assignees:it.assignees}))
   };
-  if(fromTreasury)S.treasury.spent+=total;
+  if(fromTreasury)S.treasury.spent+=amount;
   S.expenses.push(exp);
   save();closeModal('m-my-order');renderAll();
   const parts=Object.entries(splits).map(([n,a])=>n+': '+fm(a)).join(', ');
-  toast('✅ '+fm(total)+' → '+parts);
+  toast('✅ '+fm(amount)+(_moCur?' ('+fm(total,_moCur)+')':'')+' → '+parts);
   } finally {
     _saveMyOrderPending=false;
     if(_moBtn){_moBtn.disabled=false;_moBtn.innerHTML=_moOrig;}
