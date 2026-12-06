@@ -38,7 +38,7 @@
     return words.map(w => /^[А-Яа-яЁё]+$/.test(w) && [...w].every(ch => LOOK[ch]) ? [...w].map(ch => LOOK[ch]).join('') : w).join('');
   }
   function cleanName(s) {
-    return String(s).replace(/(?<=\p{L})\$(?=\p{L}|¢)/gu, 'š').replace(/(?<=\p{L}|š)¢/gu, 'č').replace(/[|_~^`"“”«»<>{}\[\]\\=$§]/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s.:,*\-–—]+|[\s.:,*\-–—]+$/g, '').trim();
+    return String(s).replace(/(^|\s)[@©Oo]\.(\d{1,2})(?!\d)/g, '$10.$2')  // объём «@.33», «©.5» → «0.33», «0.5».replace(/(?<=\p{L})\$(?=\p{L}|¢)/gu, 'š').replace(/(?<=\p{L}|š)¢/gu, 'č').replace(/[|_~^`"“”«»<>{}\[\]\\=$§]/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s.:,*\-–—]+|[\s.:,*\-–—]+$/g, '').trim();
   }
   function letterRatio(s) {
     const t = s.replace(/\s/g, ''); if (!t) return 0;
