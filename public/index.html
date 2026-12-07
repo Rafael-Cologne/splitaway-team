@@ -968,6 +968,8 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
       <div id="mo-payer" style="display:flex;gap:7px;flex-wrap:wrap"></div>
       <div id="mo-payer-hint" data-i18n="mo_choose_payer" style="display:none;font-size:0.77rem;color:var(--amber);margin-top:6px">Выберите, кто оплатил заказ</div>
     </div>
+    <!-- Переключатель валюты чека -->
+    <div id="mo-currency-controls"></div>
     <!-- b42: receipt scan (APK) -->
     <button type="button" class="btn btn-s btn-fw" id="mo-scan-btn" onclick="scanReceiptIntoOrder()" style="display:none;gap:6px"><i data-lucide="scan-line" style="width:15px;height:15px"></i> <span data-i18n="btn_scan_receipt">Сканировать чек</span></button>
     <div id="mo-scan-status" style="display:none;font-size:0.78rem;color:var(--t2);text-align:center"></div>
@@ -3125,46 +3127,93 @@ function scanProgressText(status,p){
   return t('order_scanning');
 }
 async function scanReceiptForExpense(){
-  if(!FEATURE_RECEIPT_SCAN)return;
-  const btn=document.getElementById('ae-scan-btn');
-  const status=document.getElementById('ae-scan-status');
-  if(btn)btn.disabled=true;
-  if(status){status.style.display='block';status.textContent=t('scan_state_preparing')||'Сканирование...';}
-  try{
-    const scanData=await runReceiptScan((st,p)=>{if(status)status.textContent=scanProgressText(st,p)});
-    if(!scanData?.success)throw Object.assign(new Error(),{code:'NO_RESULT'});
-    const result=typeof scanData.parsedResult==='string'?JSON.parse(scanData.parsedResult):scanData.parsedResult;
-    // Заполняем поля формы
-    if(result?.total){const a=document.getElementById('ae-amt');if(a&&!a.value)a.value=result.total.toFixed(2);}
-    if(result?.merchant){const n=document.getElementById('ae-name');if(n&&!n.value)n.value=result.merchant;}
-    if(result?.date){
-      const d=document.getElementById('ae-date');
-      if(d&&!d.value){
-        const p=result.date.match(/(\d{2})[./](\d{2})[./](\d{2,4})/);
-        if(p){const yr=p[3].length===2?'20'+p[3]:p[3];d.value=`${yr}-${p[2]}-${p[1]}`;}
+  async function scanReceiptForExpense() {
+  if (!FEATURE_RECEIPT_SCAN) return;
+  const btn = document.getElementById('ae-scan-btn');
+  const status = document.getElementById('ae-scan-status');
+  if (btn) btn.disabled = true;
+  if (status) {
+    status.style.display = 'block';
+    status.textContent = t('scan_state_preparing') || 'Сканирование...';
+  }
+  try {
+    const scanData = await runReceiptScan((st, p) => {
+      if (status) status.textContent = scanProgressText(st, p);
+    });
+    if (!scanData?.success) throw Object.assign(new Error(), { code: 'NO_RESULT' });
+
+    const result = typeof scanData.parsedResult === 'string'
+      ? JSON.parse(scanData.parsedResult)
+      : scanData.parsedResult;
+
+    // Заполняем поля формы «Добавить расход»
+    if (result?.total) {
+      const a = document.getElementById('ae-amt');
+      if (a && !a.value) {
+        a.value = result.total.toFixed(2);
+        a.dispatchEvent(new Event('input')); // обновляем предварительный пересчёт валюты в форме
       }
     }
-    const total=result?.total?fm(result.total):'';
-    if(status)status.textContent=total?`✓ ${t('dash_total_label')||'Итог'}: ${total}`:(t('scan_state_partial_success')||'Чек распознан');
-    // b42: позиции чека → окно распределения
-    const scanItems=receiptItemsFromScan(result,scanData.rawText);
-    if(status&&scanItems.length){
-      const b=document.createElement('button');b.type='button';b.className='btn btn-s btn-sm';b.style.marginTop='6px';
-      b.textContent=t('order_split_items').replace('{n}',scanItems.length);
-      b.onclick=()=>{const nm=document.getElementById('ae-name')?.value.trim();closeModal('m-add-exp');openMyOrder();loadReceiptIntoOrder(scanItems,result,nm);};
-      status.appendChild(document.createElement('br'));status.appendChild(b);
+    if (result?.merchant) {
+      const n = document.getElementById('ae-name');
+      if (n && !n.value) n.value = result.merchant;
     }
-  }catch(e){
-    const code=e.code||e.message||'';
-    if(code==='USER_CANCELLED'||code.toLowerCase().includes('cancel')){
-      if(status)status.style.display='none';
-    }else{
-      if(status)status.textContent=t('scan_error_generic')||'Не удалось распознать чек';
-      console.warn('[scanReceiptForExpense]',code,e);
+    if (result?.date) {
+      const d = document.getElementById('ae-date');
+      if (d && !d.value) {
+        const p = result.date.match(/(\d{2})[./](\d{2})[./](\d{2,4})/);
+        if (p) {
+          const yr = p[3].length === 2 ? '20' + p[3] : p[3];
+          d.value = `${yr}-${p[2]}-${p[1]}`;
+          d.dispatchEvent(new Event('change')); // подгружаем курс ЕЦБ на дату чека
+        }
+      }
     }
-  }finally{
-    if(btn)btn.disabled=false;
+
+    // Определяем валюту, выбранную в окне «Добавить расход», для отображения итога
+    const aeCur = window.SplitawayExpenseCurrency?.code('ae') || getCurrency();
+    const total = result?.total ? fm(result.total, aeCur) : '';
+    if (status) {
+      status.textContent = total
+        ? `✓ ${t('dash_total_label') || 'Итог'}: ${total}`
+        : (t('scan_state_partial_success') || 'Чек распознан');
+    }
+
+    // Позиции чека → кнопка перехода в окно распределения («Мой заказ»)
+    const scanItems = receiptItemsFromScan(result, scanData.rawText);
+    if (status && scanItems.length) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-s btn-sm';
+      b.style.marginTop = '6px';
+      b.textContent = t('order_split_items').replace('{n}', scanItems.length);
+      b.onclick = () => {
+        const nm = document.getElementById('ae-name')?.value.trim();
+        const cur = window.SplitawayExpenseCurrency?.code('ae') || getCurrency();
+        const manualChk = document.querySelector('#ae-currency-controls [data-exp-manual]');
+        const manualRate = manualChk?.checked
+          ? document.querySelector('#ae-currency-controls [data-exp-rate]')?.value
+          : null;
+
+        closeModal('m-add-exp');
+        openMyOrder(cur, manualRate);
+        loadReceiptIntoOrder(scanItems, result, nm);
+      };
+      status.appendChild(document.createElement('br'));
+      status.appendChild(b);
+    }
+  } catch (err) {
+    console.warn('[ReceiptScan]', err);
+    if (status) {
+      status.textContent = err?.code === 'NO_RESULT'
+        ? (t('order_scan_failed') || 'Не удалось распознать чек')
+        : (err?.message || t('scan_error_failed_default') || 'Ошибка распознавания чека');
+    }
+  } finally {
+    if (btn) btn.disabled = false;
   }
+}
+
 }
 
 function selPayer(el,name){
@@ -4416,24 +4465,77 @@ function clearHolder(){
 let _moItems=[];// parsed items for current order
 
 let _moListenerAdded=false;
-function openMyOrder(){
-  _moItems=[];_moReceiptTotal=null;_moDate=null;
-  document.getElementById('mo-txt').value='';
-  const _scb=document.getElementById('mo-scan-btn');if(_scb)_scb.style.display=canScanReceipt()?'flex':'none';
-  const _scs=document.getElementById('mo-scan-status');if(_scs){_scs.style.display='none';_scs.textContent='';}
-  const _en=document.getElementById('mo-exp-name');if(_en)_en.value='';
-  document.getElementById('mo-result').style.display='none';
-  document.getElementById('mo-loading').style.display='none';
-  document.getElementById('mo-save-footer').style.display='none';
-  document.getElementById('mo-manual-hint').style.display='flex';
-  const n0=document.getElementById('mo-item-name-0');const p0=document.getElementById('mo-item-price-0');
-  if(n0)n0.value='';if(p0)p0.value='';
-  // позиции вводятся в основной валюте поездки — её знак рядом с полем «Сумма»
-  document.querySelectorAll('.mo-item-cur').forEach(el=>{el.textContent=getCurrencySymbol(S.trip?.currency||getCurrency())});
-  // Event delegation for items list (once)
-  if(!_moListenerAdded){
-    document.getElementById('mo-items-list').addEventListener('click',moItemsClick);
-    _moListenerAdded=true;
+
+let _moCur = null;
+
+function setMoCurrency(cur) {
+  const baseCur = S.trip?.currency || getCurrency();
+  _moCur = cur || baseCur;
+  document.querySelectorAll('.mo-item-cur').forEach(el => {
+    el.textContent = getCurrencySymbol(_moCur);
+  });
+  if (typeof renderMoItems === 'function' && _moItems.length) {
+    renderMoItems();
+  }
+}
+
+function openMyOrder(initialCur, initialManualRate) {
+  _moItems = []; _moReceiptTotal = null; _moDate = null;
+  const baseCur = S.trip?.currency || getCurrency();
+  _moCur = initialCur || baseCur;
+
+  document.getElementById('mo-txt').value = '';
+  const _scb = document.getElementById('mo-scan-btn'); if (_scb) _scb.style.display = canScanReceipt() ? 'flex' : 'none';
+  const _scs = document.getElementById('mo-scan-status'); if (_scs) { _scs.style.display = 'none'; _scs.textContent = ''; }
+  const _en = document.getElementById('mo-exp-name'); if (_en) _en.value = '';
+  document.getElementById('mo-result').style.display = 'none';
+  document.getElementById('mo-loading').style.display = 'none';
+  document.getElementById('mo-save-footer').style.display = 'none';
+  document.getElementById('mo-manual-hint').style.display = 'flex';
+  const n0 = document.getElementById('mo-item-name-0'); const p0 = document.getElementById('mo-item-price-0');
+  if (n0) n0.value = ''; if (p0) p0.value = '';
+
+  // Подключаем переключатель валют в окне заказа (если у поездки задана дополнительная валюта)
+  const moCurBox = document.getElementById('mo-currency-controls');
+  if (moCurBox && window.SplitawayExpenseCurrency) {
+    // Создаём скрытый синхронизатор суммы и даты для модуля валют
+    let proxyAmt = document.getElementById('mo-amount');
+    if (!proxyAmt) {
+      proxyAmt = document.createElement('input');
+      proxyAmt.id = 'mo-amount'; proxyAmt.type = 'hidden';
+      moCurBox.before(proxyAmt);
+    }
+    let proxyDate = document.getElementById('mo-date');
+    if (!proxyDate) {
+      proxyDate = document.createElement('input');
+      proxyDate.id = 'mo-date'; proxyDate.type = 'hidden';
+      moCurBox.before(proxyDate);
+    }
+    proxyDate.value = _moDate || today();
+
+    SplitawayExpenseCurrency.open('mo', _moCur !== baseCur ? { originalCurrency: _moCur } : null);
+    if (initialManualRate) {
+      const mChk = moCurBox.querySelector('[data-exp-manual]');
+      const mInp = moCurBox.querySelector('[data-exp-rate]');
+      if (mChk && mInp) {
+        mChk.checked = true;
+        mChk.dispatchEvent(new Event('change'));
+        mInp.value = initialManualRate;
+        mInp.dispatchEvent(new Event('input'));
+      }
+    }
+    // Слушаем переключение кнопок валют внутри окна заказа
+    moCurBox.addEventListener('click', e => {
+      const btn = e.target.closest('[data-exp-code]');
+      if (btn) setMoCurrency(btn.dataset.expCode);
+    });
+  }
+
+  setMoCurrency(_moCur);
+
+  if (!_moListenerAdded) {
+    document.getElementById('mo-items-list').addEventListener('click', moItemsClick);
+    _moListenerAdded = true;
   }
   // Payer selector
   const remaining=S.treasury.total-S.treasury.spent;
@@ -4565,18 +4667,32 @@ function moPersonCents(items){
   });
   return per;
 }
-function updateMoSummary(){
+
+function updateMoSummary() {
   updateMoSaveState();
-  const total=_moItems.reduce((s,it)=>s+_moCents(it.price),0);
-  const totEl=document.getElementById('mo-total');if(totEl)totEl.textContent=fm(total/100);
-  const chk=document.getElementById('mo-receipt-check');
-  if(chk){
-    if(_moReceiptTotal!=null&&_moItems.length){
-      const ok=_moCents(_moReceiptTotal)===total;
-      chk.style.display='block';chk.style.color=ok?'var(--green)':'var(--amber)';
-      chk.textContent=(t('order_receipt_total').replace('{total}',fm(_moReceiptTotal)))+' · '+(ok?t('order_receipt_match'):t('order_receipt_mismatch').replace('{items}',fm(total/100)).replace('{total}',fm(_moReceiptTotal)));
-    }else chk.style.display='none';
+  const cur = _moCur || S.trip?.currency || getCurrency();
+  const total = _moItems.reduce((s, it) => s + _moCents(it.price), 0);
+  const totEl = document.getElementById('mo-total');
+  if (totEl) totEl.textContent = fm(total / 100, cur); // <-- Было fm(total/100)
+
+  const chk = document.getElementById('mo-receipt-check');
+  if (chk) {
+    if (_moReceiptTotal != null && _moItems.length) {
+      const ok = _moCents(_moReceiptTotal) === total;
+      chk.style.display = 'block';
+      chk.style.color = ok ? 'var(--green)' : 'var(--amber)';
+      chk.textContent = (t('order_receipt_total').replace('{total}', fm(_moReceiptTotal, cur))) + ' · ' +
+        (ok
+          ? t('order_receipt_match')
+          : t('order_receipt_mismatch')
+              .replace('{items}', fm(total / 100, cur))
+              .replace('{total}', fm(_moReceiptTotal, cur)));
+    } else {
+      chk.style.display = 'none';
+    }
   }
+  // Если ниже в updateMoSummary есть вывод сумм по каждому участнику через fm(...),
+  // также добавьте вторым параметром cur: fm(cents / 100, cur)
   const ps=document.getElementById('mo-person-sum');
   if(ps){
     const per=moPersonCents();const names=S.members.map(m=>m.name).filter(n=>per[n]);
@@ -4585,8 +4701,8 @@ function updateMoSummary(){
     ps.style.display='block';
     ps.innerHTML=`<div style="padding:10px 12px;background:var(--s1);border:1px solid var(--b1);border-radius:var(--rsm)">
       <div style="font-size:0.68rem;color:var(--t3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px">${t('bal_breakdown_by_members')}</div>
-      ${names.map(n=>`<div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:3px"><span style="color:${ac(n)};font-weight:600">${escHtml(n)}</span><span style="font-family:var(--mono);font-weight:600">${fm(per[n]/100)}</span></div>`).join('')}
-      ${unassigned.length?`<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--amber);margin-top:4px"><span>${t('order_unassigned_label').replace('{n}',unassigned.length)}</span><span style="font-family:var(--mono)">${fm(unassigned.reduce((s,it)=>s+_moCents(it.price),0)/100)}</span></div>`:''}
+      ${names.map(n=>`<div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:3px"><span style="color:${ac(n)};font-weight:600">${escHtml(n)}</span><span style="font-family:var(--mono);font-weight:600">${fm(per[n]/100, cur)}</span></div>`).join('')}
+      ${unassigned.length?`<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--amber);margin-top:4px"><span>${t('order_unassigned_label').replace('{n}',unassigned.length)}</span><span style="font-family:var(--mono)">${fm(unassigned.reduce((s,it)=>s+_moCents(it.price),0)/100, cur)}</span></div>`:''}
     </div>`;
   }
 }
@@ -4700,7 +4816,81 @@ function saveMyOrder(){
   if(!payerEl){toast(t('mo_choose_payer'));updateMoSaveState();return}
   const payer=payerEl.dataset.moPayer;
   const name=document.getElementById('mo-exp-name').value.trim()||t('default_order_name');
-  const total=_assigned.reduce((s,it)=>s+_moCents(it.price),0)/100;
+  
+    const baseCur = S.trip?.currency || getCurrency();
+  const orderCur = window.SplitawayExpenseCurrency?.code('mo') || _moCur || baseCur;
+  const origTotal = _assigned.reduce((s, it) => s + _moCents(it.price), 0) / 100;
+  if (origTotal <= 0) { toast(t('toast_order_amount_zero')); return; }
+
+  // Конвертируем общую сумму в основную валюту поездки, если выбрана дополнительная
+  let total = origTotal;
+  let fxMeta = {};
+  if (orderCur !== baseCur && window.SplitawayExpenseCurrency) {
+    const proxyAmt = document.getElementById('mo-amount');
+    if (proxyAmt) proxyAmt.value = String(origTotal);
+    const resolved = SplitawayExpenseCurrency.resolve('mo', null);
+    if (!resolved) {
+      toast(SplitawayExpenseCurrency.words().bad);
+      return;
+    }
+    total = resolved.amount;
+    fxMeta = resolved.metadata || {};
+  }
+
+  const fromTreasury = payer === '_treasury';
+  if (fromTreasury && total > (S.treasury.total - S.treasury.spent)) {
+    toast(t('toast_insufficient_funds'));
+    return;
+  }
+
+  // Рассчитываем доли в валюте чека, затем пропорционально переводим в основную валюту
+  const rawSplits = {};
+  Object.entries(moPersonCents(_assigned)).forEach(([n, c]) => { rawSplits[n] = c / 100; });
+
+  const splits = {};
+  const ratio = origTotal > 0 ? (total / origTotal) : 1;
+  Object.entries(rawSplits).forEach(([n, val]) => {
+    splits[n] = Math.round(val * ratio * 100) / 100;
+  });
+
+  // Выравниваем копейки округления, чтобы Σsplits === total
+  const splitsKeys = Object.keys(splits);
+  if (splitsKeys.length) {
+    const splitsTotal = Object.values(splits).reduce((s, v) => s + v, 0);
+    const residual = Math.round((total - splitsTotal) * 100) / 100;
+    if (residual !== 0) {
+      const maxKey = splitsKeys.reduce((a, b) => splits[a] >= splits[b] ? a : b);
+      splits[maxKey] = Math.round((splits[maxKey] + residual) * 100) / 100;
+    }
+  }
+
+  const participants = Object.keys(splits);
+  const exp = {
+    id: uid(),
+    name,
+    amount: total,
+    ...fxMeta,
+    comment: '',
+    date: _moDate || today(),
+    paidBy: fromTreasury ? '_treasury' : payer,
+    participants,
+    splits,
+    fromTreasury,
+    createdBy: S.me || null,
+    items: _assigned.map(it => ({
+      name: String(it.name).trim(),
+      price: _moCents(it.price) / 100,
+      qty: it.qty || 1,
+      assignees: it.assignees
+    }))
+  };
+
+  if (fromTreasury) S.treasury.spent += total;
+  S.expenses.push(exp);
+  save(); closeModal('m-my-order'); renderAll();
+  const parts = Object.entries(splits).map(([n, a]) => n + ': ' + fm(a)).join(', ');
+  toast('✅ ' + (orderCur !== baseCur ? `${fm(origTotal, orderCur)} (${fm(total)})` : fm(total)) + ' → ' + parts);
+  
   if(total<=0){toast(t('toast_order_amount_zero'));return}
   const fromTreasury=payer==='_treasury';
   if(fromTreasury&&total>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
