@@ -1237,6 +1237,51 @@ async function ensureMemberKey(){
     if(data?.member_key)setMemberKey(data.member_key);
   }catch(e){console.warn('[mkey]',e?.message||e)}
 }
+// ── Поездка, которую нельзя открыть при запуске (нет ключа участника или удалена) ──
+// Раньше приложение молча возвращалось на главную, и после входа по личному ключу получался замкнутый круг.
+// Теперь: переходим к другой поездке этого устройства, у которой есть ключ, и объясняем, что случилось.
+const SKIP_TEXT={
+  ru:{no_key:'Поездку «{name}» нельзя открыть на этом устройстве: нет ключа участника. Попросите админа поездки отвязать ваше устройство и войдите заново по приглашению.',
+      gone:'Поездка «{name}» удалена — открыть её больше нельзя.'},
+  en:{no_key:'The trip “{name}” can’t be opened on this device: the member key is missing. Ask the trip admin to unlink your device, then join again with the invitation.',
+      gone:'The trip “{name}” was deleted and can no longer be opened.'},
+  de:{no_key:'Die Reise „{name}“ lässt sich auf diesem Gerät nicht öffnen: Der Mitgliedsschlüssel fehlt. Bitte den Admin der Reise, dein Gerät zu lösen, und tritt per Einladung erneut bei.',
+      gone:'Die Reise „{name}“ wurde gelöscht und lässt sich nicht mehr öffnen.'}
+};
+function tripWithMemberKey(skip){
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(!k||!k.startsWith('sw_mkey_')||!localStorage.getItem(k))continue;
+      const rest=k.slice(8),cut=rest.indexOf('_');if(cut<1)continue;
+      const id=rest.slice(0,cut),name=rest.slice(cut+1);
+      if(skip.includes(id))continue;
+      const d=JSON.parse(localStorage.getItem('sw_'+id)||'null');
+      if(d&&d.trip&&d.trip.id===id&&d.me===name)return id;
+    }
+  }catch(_){}
+  return null;
+}
+function skipBrokenTrip(trip,reason){
+  let tried=[],notes=[];
+  try{tried=JSON.parse(sessionStorage.getItem('sw_skip_tried')||'[]');notes=JSON.parse(sessionStorage.getItem('sw_skip_notes')||'[]')}catch(_){}
+  if(trip&&trip.id&&!tried.includes(trip.id)){tried.push(trip.id);notes.push({name:trip.name||trip.id,reason})}
+  const next=tripWithMemberKey(tried);
+  try{sessionStorage.setItem('sw_skip_notes',JSON.stringify(notes));sessionStorage.setItem('sw_skip_tried',JSON.stringify(next?tried:[]))}catch(_){}
+  if(!next)return false;
+  localStorage.setItem('sw_last',next);
+  location.reload();
+  return true;
+}
+function showSkippedTrips(){
+  let notes=[];
+  try{notes=JSON.parse(sessionStorage.getItem('sw_skip_notes')||'[]');sessionStorage.removeItem('sw_skip_notes')}catch(_){}
+  if(!notes.length)return;
+  const L=SKIP_TEXT[typeof getLang==='function'?getLang():'ru']||SKIP_TEXT.ru;
+  const msg=notes.map(n=>(L[n.reason]||L.no_key).replace('{name}',n.name)).join('\n');
+  if(typeof toast==='function')toast(msg);
+  console.warn('[start] пропущены поездки:',notes);
+}
 function getPendingRenames(){try{return JSON.parse(localStorage.getItem('sw_renames_'+(S.trip?.id||''))||'[]')}catch(_){return []}}
 function setPendingRenames(a){try{if(a&&a.length)localStorage.setItem('sw_renames_'+(S.trip?.id||''),JSON.stringify(a));else localStorage.removeItem('sw_renames_'+(S.trip?.id||''))}catch(_){}}
 function canEditExpense(e){
@@ -7392,6 +7437,7 @@ async function init(){
     return;
   }
 
+  setTimeout(showSkippedTrips,1500);
   // Загружаем последнюю поездку
   const last=localStorage.getItem('sw_last');
   if(last){
@@ -7423,10 +7469,14 @@ async function init(){
           if(!action&&window.STHub)STHub.show('home');
           return;
         }
+        // Нет ключа участника (например, поездка пришла из кабинета без него): пробуем получить его по приглашению.
+        // Сервер выдаст ключ, только если имя ещё ни за кем не закреплено.
+        if(USE_SUPABASE&&!getMemberKey()&&S.inviteToken)await ensureMemberKey();
         if(USE_SUPABASE&&!getMemberKey()){
           // A cached trip from the old project has no key for this database.
           // Preserve its local copy but stop restoring it on every launch.
           localStorage.removeItem('sw_last');
+          if(skipBrokenTrip(S.trip,'no_key'))return;
           S.trip=null;S.members=[];S.groups=[];S.expenses=[];
           if(localStorage.getItem('sw_onboarding_prefs_done'))STHub?.show('home');
           else {showOb('ob-setup');renderFirstRunPreferences();}
@@ -7442,6 +7492,7 @@ async function init(){
               // The personal key belongs to the previous project or the trip was removed.
               // Keep the local archive, but do not display it or retry at startup.
               localStorage.removeItem('sw_last');
+              if(skipBrokenTrip(S.trip,lastMemberLoadReason==='trip_not_found'?'gone':'no_key'))return;
             }
             S.trip=null;S.members=[];S.groups=[];S.expenses=[];
             if(localStorage.getItem('sw_onboarding_prefs_done'))STHub?.show('home');
