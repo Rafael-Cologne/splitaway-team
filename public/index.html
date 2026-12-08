@@ -3171,8 +3171,10 @@ function scanProgressText(status,p){
   if(status==='recognizing text')return t('order_reading').replace('{p}',Math.round((p||0)*100));
   return t('order_scanning');
 }
-async function scanReceiptForExpense(){
-  async function scanReceiptForExpense() {
+
+  
+async function scanReceiptForExpense() {
+ 
   if (!FEATURE_RECEIPT_SCAN) return;
   const btn = document.getElementById('ae-scan-btn');
   const status = document.getElementById('ae-scan-status');
@@ -3259,7 +3261,7 @@ async function scanReceiptForExpense(){
   }
 }
 
-}
+
 
 function selPayer(el,name){
   document.querySelectorAll('.wp[data-payer]').forEach(b=>b.classList.remove('on'));
@@ -4842,132 +4844,77 @@ function addMoItemManual(fromHint){
 }
 
 function saveMyOrder(){
-  // Защита от двойного нажатия (по аналогии с doSettleGroupedDebt) —
-  // без неё быстрый двойной тап создаёт два одинаковых расхода по заказу.
-  if(_saveMyOrderPending)return;
+if(_saveMyOrderPending)return;
   _saveMyOrderPending=true;
   const _moBtn=document.getElementById('mo-save-btn');
   const _moOrig=_moBtn?_moBtn.innerHTML:null;
   if(_moBtn){_moBtn.disabled=true;_moBtn.innerHTML=`<span style="display:inline-flex;align-items:center;gap:6px"><svg style="animation:spin 1s linear infinite;width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> ${t('btn_saving')||'...'}</span>`;}
   try{
-  if(!_moItems.length){toast(t('toast_no_items'));return}
-  if(_moItems.some(it=>!String(it.name||'').trim())){toast(t('toast_enter_item_name'));return}
-  if(_moItems.some(it=>(it.assignees||[]).length&&!(_moCents(it.price)>0))){toast(t('toast_enter_amount'));return}
-  const _assigned=_moItems.filter(it=>(it.assignees||[]).length&&_moCents(it.price)>0);
-  if(!_assigned.length){toast(t('order_none_assigned'));return}
-  const _left=_moItems.filter(it=>!(it.assignees||[]).length);
-  if(_left.length&&!confirm(t('order_unassigned_confirm').replace('{n}',_left.length).replace('{sum}',fm(_left.reduce((s,it)=>s+_moCents(it.price),0)/100))))return;
-  const payerEl=document.querySelector('[data-mo-payer].on');
-  if(!payerEl){toast(t('mo_choose_payer'));updateMoSaveState();return}
-  const payer=payerEl.dataset.moPayer;
-  const name=document.getElementById('mo-exp-name').value.trim()||t('default_order_name');
-  
+    if(!_moItems.length){toast(t('toast_no_items'));return}
+    if(_moItems.some(it=>!String(it.name||'').trim())){toast(t('toast_enter_item_name'));return}
+    if(_moItems.some(it=>(it.assignees||[]).length&&!(_moCents(it.price)>0))){toast(t('toast_enter_amount'));return}
+    const _assigned=_moItems.filter(it=>(it.assignees||[]).length&&_moCents(it.price)>0);
+    if(!_assigned.length){toast(t('order_none_assigned'));return}
+    const _left=_moItems.filter(it=>!(it.assignees||[]).length);
+    if(_left.length&&!confirm(t('order_unassigned_confirm').replace('{n}',_left.length).replace('{sum}',fm(_left.reduce((s,it)=>s+_moCents(it.price),0)/100, _moCur || getCurrency()))))return;
+    const payerEl=document.querySelector('[data-mo-payer].on');
+    if(!payerEl){toast(t('mo_choose_payer'));updateMoSaveState();return}
+    const payer=payerEl.dataset.moPayer;
+    const name=document.getElementById('mo-exp-name').value.trim()||t('default_order_name');
+
     const baseCur = S.trip?.currency || getCurrency();
-  const orderCur = window.SplitawayExpenseCurrency?.code('mo') || _moCur || baseCur;
-  const origTotal = _assigned.reduce((s, it) => s + _moCents(it.price), 0) / 100;
-  if (origTotal <= 0) { toast(t('toast_order_amount_zero')); return; }
+    const orderCur = window.SplitawayExpenseCurrency?.code('mo') || _moCur || baseCur;
+    const origTotal = _assigned.reduce((s,it)=>s+_moCents(it.price),0)/100;
+    if(origTotal<=0){toast(t('toast_order_amount_zero'));return}
 
-  // Конвертируем общую сумму в основную валюту поездки, если выбрана дополнительная
-  let total = origTotal;
-  let fxMeta = {};
-  if (orderCur !== baseCur && window.SplitawayExpenseCurrency) {
-    const proxyAmt = document.getElementById('mo-amount');
-    if (proxyAmt) proxyAmt.value = String(origTotal);
-    const resolved = SplitawayExpenseCurrency.resolve('mo', null);
-    if (!resolved) {
-      toast(SplitawayExpenseCurrency.words().bad);
-      return;
+    let total = origTotal;
+    let fxMeta = {};
+    if (orderCur !== baseCur && window.SplitawayExpenseCurrency) {
+      const proxyAmt = document.getElementById('mo-amount');
+      if (proxyAmt) proxyAmt.value = String(origTotal);
+      const resolved = SplitawayExpenseCurrency.resolve('mo', null);
+      if (!resolved) {
+        toast(SplitawayExpenseCurrency.words().bad);
+        return;
+      }
+      total = resolved.amount;
+      fxMeta = resolved.metadata || {};
     }
-    total = resolved.amount;
-    fxMeta = resolved.metadata || {};
-  }
 
-  const fromTreasury = payer === '_treasury';
-  if (fromTreasury && total > (S.treasury.total - S.treasury.spent)) {
-    toast(t('toast_insufficient_funds'));
-    return;
-  }
+    const fromTreasury=payer==='_treasury';
+    if(fromTreasury&&total>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
 
-  // Рассчитываем доли в валюте чека, затем пропорционально переводим в основную валюту
-  const rawSplits = {};
-  Object.entries(moPersonCents(_assigned)).forEach(([n, c]) => { rawSplits[n] = c / 100; });
+    const rawSplits={};
+    Object.entries(moPersonCents(_assigned)).forEach(([n,c])=>{rawSplits[n]=c/100;});
 
-  const splits = {};
-  const ratio = origTotal > 0 ? (total / origTotal) : 1;
-  Object.entries(rawSplits).forEach(([n, val]) => {
-    splits[n] = Math.round(val * ratio * 100) / 100;
-  });
+    const splits={};
+    const ratio = origTotal > 0 ? (total / origTotal) : 1;
+    Object.entries(rawSplits).forEach(([n,val])=>{
+      splits[n] = Math.round(val * ratio * 100) / 100;
+    });
 
-  // Выравниваем копейки округления, чтобы Σsplits === total
-  const splitsKeys = Object.keys(splits);
-  if (splitsKeys.length) {
-    const splitsTotal = Object.values(splits).reduce((s, v) => s + v, 0);
-    const residual = Math.round((total - splitsTotal) * 100) / 100;
-    if (residual !== 0) {
-      const maxKey = splitsKeys.reduce((a, b) => splits[a] >= splits[b] ? a : b);
-      splits[maxKey] = Math.round((splits[maxKey] + residual) * 100) / 100;
+    const splitsKeys=Object.keys(splits);
+    if(splitsKeys.length){
+      const splitsTotal=Object.values(splits).reduce((s,v)=>s+v,0);
+      const residual=Math.round((total-splitsTotal)*100)/100;
+      if(residual!==0){
+        const maxKey=splitsKeys.reduce((a,b)=>splits[a]>=splits[b]?a:b);
+        splits[maxKey]=Math.round((splits[maxKey]+residual)*100)/100;
+      }
     }
-  }
 
-  const participants = Object.keys(splits);
-  const exp = {
-    id: uid(),
-    name,
-    amount: total,
-    ...fxMeta,
-    comment: '',
-    date: _moDate || today(),
-    paidBy: fromTreasury ? '_treasury' : payer,
-    participants,
-    splits,
-    fromTreasury,
-    createdBy: S.me || null,
-    items: _assigned.map(it => ({
-      name: String(it.name).trim(),
-      price: _moCents(it.price) / 100,
-      qty: it.qty || 1,
-      assignees: it.assignees
-    }))
-  };
-
-  if (fromTreasury) S.treasury.spent += total;
-  S.expenses.push(exp);
-  save(); closeModal('m-my-order'); renderAll();
-  const parts = Object.entries(splits).map(([n, a]) => n + ': ' + fm(a)).join(', ');
-  toast('✅ ' + (orderCur !== baseCur ? `${fm(origTotal, orderCur)} (${fm(total)})` : fm(total)) + ' → ' + parts);
-  
-  if(total<=0){toast(t('toast_order_amount_zero'));return}
-  const fromTreasury=payer==='_treasury';
-  if(fromTreasury&&total>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
-  // Рассчитываем personalized splits из позиций
-  const splits={};
-  Object.entries(moPersonCents(_assigned)).forEach(([n,c])=>{splits[n]=c/100;});
-  // Округление каждой позиции по отдельности может увести сумму долей от
-  // реальной суммы чека (напр. позиция 10€ на 3 едоков → 3.33×3=9.99).
-  // Досчитываем остаток копеек и приписываем его доле с наибольшим значением,
-  // чтобы Σsplits точно равнялась total (иначе расхождение "теряется" ниже
-  // порога 0.01 в simplify() и никогда не всплывает как реальный долг).
-  const splitsKeys=Object.keys(splits);
-  if(splitsKeys.length){
-    const splitsTotal=Object.values(splits).reduce((s,v)=>s+v,0);
-    const residual=Math.round((total-splitsTotal)*100)/100;
-    if(residual!==0){
-      const maxKey=splitsKeys.reduce((a,b)=>splits[a]>=splits[b]?a:b);
-      splits[maxKey]=Math.round((splits[maxKey]+residual)*100)/100;
-    }
-  }
-  const participants=Object.keys(splits);
-  const exp={
-    id:uid(),name,amount:total,comment:'',date:_moDate||today(),
-    paidBy:fromTreasury?'_treasury':payer,
-    participants,splits,fromTreasury,createdBy:S.me||null,
-    items:_assigned.map(it=>({name:String(it.name).trim(),price:_moCents(it.price)/100,qty:it.qty||1,assignees:it.assignees}))
-  };
-  if(fromTreasury)S.treasury.spent+=total;
-  S.expenses.push(exp);
-  save();closeModal('m-my-order');renderAll();
-  const parts=Object.entries(splits).map(([n,a])=>n+': '+fm(a)).join(', ');
-  toast('✅ '+fm(total)+' → '+parts);
+    const participants=Object.keys(splits);
+    const exp={
+      id:uid(),name,amount:total,...fxMeta,comment:'',date:_moDate||today(),
+      paidBy:fromTreasury?'_treasury':payer,
+      participants,splits,fromTreasury,createdBy:S.me||null,
+      items:_assigned.map(it=>({name:String(it.name).trim(),price:_moCents(it.price)/100,qty:it.qty||1,assignees:it.assignees}))
+    };
+    if(fromTreasury)S.treasury.spent+=total;
+    S.expenses.push(exp);
+    save();closeModal('m-my-order');renderAll();
+    const parts=Object.entries(splits).map(([n,a])=>n+': '+fm(a)).join(', ');
+    toast('✅ ' + (orderCur !== baseCur ? `${fm(origTotal, orderCur)} (${fm(total)})` : fm(total)) + ' → ' + parts);
   } finally {
     _saveMyOrderPending=false;
     if(_moBtn){_moBtn.disabled=false;_moBtn.innerHTML=_moOrig;}

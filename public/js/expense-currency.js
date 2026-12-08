@@ -92,7 +92,8 @@
     const panel=root.querySelector('[data-exp-panel]');if(!panel)return;
     const target=other(s.code);
     panel.hidden=!target;if(panel.hidden)return;
-    const amount=document.getElementById('ae'?'ae-amt':prefix==='mo'?'mo-amount':'ed-amount')?.value||'';
+    const amountId = prefix === 'ae' ? 'ae-amt' : prefix === 'mo' ? 'mo-amount' : 'ed-amount';
+    const amount = document.getElementById(amountId)?.value || '';
     const converted=s.rate&&amount?SplitawayFx.convertMinor(amount,String(s.rate.rate),s.code,target):null;
     const result=root.querySelector('[data-exp-result]');
     result.textContent=converted?'≈ '+money(converted.minor/10**converted.digits,target):'';
@@ -174,7 +175,8 @@
         :null;
       paint(prefix)};
     panel.querySelector('[data-exp-refresh]').onclick=()=>{s.original=null;s.rate=null;s.manual=false;load(prefix,true)};
-    document.getElementById('ae'?'ae-amt':prefix==='mo'?'mo-amount':'ed-amount')?.addEventListener('input',()=>paint(prefix),{signal:controllerFor(prefix).signal});
+    const amountId = prefix === 'ae' ? 'ae-amt' : prefix === 'mo' ? 'mo-amount' : 'ed-amount';
+    document.getElementById(amountId)?.addEventListener('input', () => paint(prefix), { signal: controllerFor(prefix).signal });
     document.getElementById(prefix+'-date')?.addEventListener('change',()=>{
       if(prefix==='ed'&&s.original){paint(prefix);return}
       s.rate=null;load(prefix);
@@ -186,7 +188,8 @@
   function controllerFor(prefix){if(!controllers[prefix]||controllers[prefix].signal.aborted)controllers[prefix]=new AbortController();return controllers[prefix]}
   function open(prefix,expense){controllers[prefix]?.abort();controllers[prefix]=new AbortController();mount(prefix,expense)}
   function resolve(prefix,expense){
-    const s=states[prefix],raw=String(document.getElementById('ae'?'ae-amt':prefix==='mo'?'mo-amount':'ed-amount')?.value||'').trim().replace(',','.');
+    const amountId = prefix === 'ae' ? 'ae-amt' : prefix === 'mo' ? 'mo-amount' : 'ed-amount';
+    const s = states[prefix], raw = String(document.getElementById(amountId)?.value || '').trim().replace(',', '.');
     const originalAmount=Number(raw);
     if(!s||!Number.isFinite(originalAmount)||originalAmount<=0)return null;
     if(s.original?.legacy&&s.code===base()&&originalAmount===s.original.baseAmount)return {amount:s.original.baseAmount,metadata:{}};
