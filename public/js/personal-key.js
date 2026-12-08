@@ -226,21 +226,21 @@
     if (document.getElementById('pk-css')) return;
     const el = document.createElement('style'); el.id = 'pk-css';
     el.textContent = `
-      .pk-ov{position:fixed;inset:0;z-index:2100;background:rgba(10,10,30,.55);display:flex;align-items:flex-end;justify-content:center}
+      .pk-ov{position:fixed;inset:0;z-index:2100;background:rgba(10,10,30,.55);display:flex;align-items:flex-end;justify-content:center;--pk-card:var(--bg3,#fff);--pk-line:var(--b1,rgba(0,0,0,.1))}
       .pk-sh{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:var(--bg,#f4f3fb);color:var(--text,#15163a);border-radius:26px 26px 0 0;padding:18px 18px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
       .pk-hd{display:flex;align-items:center;gap:10px;margin-bottom:12px}
       .pk-hd b{flex:1;font-size:1.2rem;font-weight:800}
-      .pk-x{width:40px;height:40px;border-radius:50%;border:1px solid var(--hub-card-b,rgba(0,0,0,.08));background:var(--hub-card,#fff);color:var(--text,#15163a);display:flex;align-items:center;justify-content:center;cursor:pointer}
+      .pk-x{width:40px;height:40px;border-radius:50%;border:1px solid var(--pk-line);background:var(--pk-card);color:var(--text,#15163a);display:flex;align-items:center;justify-content:center;cursor:pointer}
       .pk-x svg{width:18px;height:18px}
       .pk-p{font-size:.92rem;line-height:1.45;color:var(--t2,#5a5b78);margin:0 0 12px}
-      .pk-card{padding:14px 16px;border-radius:20px;background:var(--hub-card,#fff);border:1px solid var(--hub-card-b,rgba(0,0,0,.07));margin-bottom:12px}
+      .pk-card{padding:14px 16px;border-radius:20px;background:var(--pk-card);border:1px solid var(--pk-line);margin-bottom:12px}
       .pk-row{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:.95rem}
       .pk-row svg{width:18px;height:18px;color:#5b4bd6;flex-shrink:0}
-      .pk-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .pk-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text,#15163a);font-weight:600}
       .pk-row small{color:var(--t2,#5a5b78);font-size:.8rem}
       .pk-row input{width:20px;height:20px;accent-color:#5b4bd6}
       .pk-lbl{display:block;font-size:.8rem;font-weight:700;color:var(--t2,#5a5b78);margin:10px 0 6px}
-      .pk-in{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:14px;border:1px solid var(--hub-card-b,rgba(0,0,0,.12));background:var(--hub-card,#fff);color:var(--text,#15163a);font:inherit;font-size:1.05rem}
+      .pk-in{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:14px;border:1px solid var(--pk-line);background:var(--pk-card);color:var(--text,#15163a);font:inherit;font-size:1.05rem}
       .pk-in.pin{letter-spacing:.5em;text-align:center;font-family:var(--mono,monospace);font-size:1.3rem}
       textarea.pk-in{min-height:84px;resize:vertical;font-family:var(--mono,monospace);font-size:.78rem;word-break:break-all}
       .pk-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:10px;padding:15px;border-radius:999px;border:0;font:inherit;font-weight:800;font-size:1rem;cursor:pointer;background:linear-gradient(135deg,#2b2350,#4b3c9a);color:#fff}
@@ -469,7 +469,7 @@
       b.querySelector('[data-a="go"]').addEventListener('click', async () => {
         st.busy = true; st.err = ''; api.draw();
         try {
-          await adopt(st.num, st.pin, st.used);
+          try { await adopt(st.num, st.pin, st.used); } catch (e) { console.warn('[key] ключ шифрования не сохранён на устройстве:', e && e.message || e); }
           // автоматически созданный кабинет этого устройства больше не нужен: его поездки переходят в этот кабинет
           if (cur.num && cur.num !== st.num && cur.auto) { const old = cur.num; sb().then(async c => { if (!c) return; const k = await ids(old); await c.rpc('delete_personal_key', { p_id: k.id, p_write: k.write }); }).catch(() => {}); }
           const personal = mergePersonal(st.data.p, cur.num ? personalState(st.num) : personalState(''));
@@ -496,7 +496,8 @@
       if (t.k) lsSet('sw_mkey_' + t.i + '_' + t.m, t.k);
       if (t.ds && !localStorage.getItem(DATES(t.i))) lsSet(DATES(t.i), { start: t.ds, end: t.de || t.ds });
     });
-    if (list[0]) lsSet('sw_last', list[0].i);
+    const first = list.find(t => t.k) || list[0]; // поездку без ключа участника приложение не сможет открыть сразу
+    if (first) lsSet('sw_last', first.i);
     try { localStorage.setItem('sw_onboarding_prefs_done', '1'); } catch (_) {}
     say(list.length ? kl('restored') : kl('loggedIn'));
     clearHash();
