@@ -411,6 +411,7 @@
   function openRestore(prefill, fromUrl) {
     const ex = extract(prefill);
     const st = { num: ex ? ex.num : '', blob: ex ? ex.blob : '', pin: '', err: '', data: null, pick: {}, add: {}, extra: [], used: '', busy: false };
+  
     const api = sheet(kl('heading'), (b, api) => {
       if (!st.data) {
         b.innerHTML = `
@@ -451,6 +452,7 @@
         setTimeout(() => (numIn || pin).focus(), 60);
         return;
       }
+
       const n = st.data.t.filter(t => st.pick[t.i]).length;
       const here = new Set(myTrips().map(t => t.i)), cur = lsGet(META, null) || {};
       const row = (t, attr, on, note) => `<label class="pk-row"><input type="checkbox" ${attr}="${esc(t.i)}" ${on ? 'checked' : ''}><span>${esc(t.n)}</span><small>${note}${esc(t.m)}${t.a ? ' · ' + kl('admin') : ''}</small></label>`;
@@ -469,6 +471,7 @@
       b.querySelector('[data-a="go"]').addEventListener('click', async () => {
         st.busy = true; st.err = ''; api.draw();
         try {
+          
           try { await adopt(st.num, st.pin, st.used); } catch (e) { console.warn('[key] ключ шифрования не сохранён на устройстве:', e && e.message || e); }
           // автоматически созданный кабинет этого устройства больше не нужен: его поездки переходят в этот кабинет
           if (cur.num && cur.num !== st.num && cur.auto) { const old = cur.num; sb().then(async c => { if (!c) return; const k = await ids(old); await c.rpc('delete_personal_key', { p_id: k.id, p_write: k.write }); }).catch(() => {}); }
@@ -485,6 +488,7 @@
   }
   function clearHash() { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} }
   function restore(list) { // eslint-disable-line no-unused-vars
+
     list.forEach(t => {
       const cur = lsGet('sw_' + t.i, null);
       const blob = cur && cur.trip ? Object.assign(cur, { me: t.m, meGender: t.g || cur.meGender || 'm' })
@@ -507,6 +511,7 @@
   // ---------- Подключение к приложению ----------
   // при запуске: ссылка вида …/#key=… → экран «Вход по ключу» (index.html вызывает до обычной загрузки)
   function bootHash() {
+   
     if (!extract(location.hash)) return false;
     const go = () => openRestore(location.hash, true);
     if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
@@ -514,6 +519,7 @@
   }
   // статус ключа для профиля
   function status() {
+
     const m = lsGet(META, null), list = ownLocal(m).map(t => t.i);
     if (!m || !m.num) return { has: false, n: list.length };
     return { has: true, t: m.t, n: (m.ids || []).length, fresh: list.every(id => (m.ids || []).includes(id)), srv: m.srv || '' };
@@ -524,6 +530,7 @@
     if (!m || !m.num || !id) return;
     m.gone = uniq([...(m.gone || []), id]); lsSet(META, m);
   }
+
   // Синхронизация кабинета: сервер + поездки этого устройства → общий список (тем же ключом шифрования, без PIN)
   let upd = null, updateAgain = false;
   function autoUpdate() {
@@ -532,6 +539,7 @@
     return upd;
   }
   async function doUpdate() {
+  
     const m = lsGet(META, null);
     if (!m || !m.num || !(window.crypto && crypto.subtle)) return;
     const saved = await savedKey();
@@ -565,6 +573,7 @@
   // ---------- Аккаунт создаётся сам — при первой поездке на устройстве ----------
   let making = false;
   async function ensureAccount() {
+
     const m = lsGet(META, null);
     if (making || (m && m.num) || !(window.crypto && crypto.subtle)) return;
     if (extract(location.hash) || document.querySelector('.pk-ov')) return; // идёт вход по ключу
