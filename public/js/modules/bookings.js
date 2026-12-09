@@ -105,13 +105,14 @@
   }));
   const LOGO = code => 'https://pics.avs.io/480/160/' + code + '@2x.png';
   async function geocodeOnce(q) {
-    const k = 'st_bk_geo_' + String(q).toLowerCase().trim();
+    const k = 'st_bk_geo2_' + String(q).toLowerCase().trim();
     try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 90 * 864e5) return c.g; } catch (_) {}
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 7000);
     try {
-      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&q=' + encodeURIComponent(q), { signal: ctl.signal, headers: { Accept: 'application/json' } });
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q=' + encodeURIComponent(q), { signal: ctl.signal, headers: { Accept: 'application/json' } });
       const j = r.ok ? await r.json() : null;
-      const g = j && j[0] ? { lat: +j[0].lat, lon: +j[0].lon } : null;
+      const a = (j && j[0] && j[0].address) || {};
+      const g = j && j[0] ? { lat: +j[0].lat, lon: +j[0].lon, city: a.city || a.town || a.village || a.municipality || '', kind: j[0].type || '' } : null;
       try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), g })); } catch (_) {}
       return g;
     } catch (_) { return null; } finally { clearTimeout(tm); }
@@ -157,22 +158,78 @@
       return u;
     } catch (_) { return null; } finally { clearTimeout(tm); }
   }
-  async function heroOf(b) {
-    const P = window.STPlacePhoto; if (!P || b.photo) return null;
+  // Фото именно этого отеля из OpenStreetMap / его официального сайта (функция Netlify, без ключей)
+  const apiBase = () => (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname)) ? '' : (typeof TEAM_APP_URL === 'string' ? TEAM_APP_URL : ''); /* global TEAM_APP_URL */
+  async function hotelPhoto(name, g) {
+    if (!name || !g) return null;
+    const k = 'st_bk_hph_' + nz(name) + '_' + g.lat.toFixed(3) + '_' + g.lon.toFixed(3);
+    try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < (c.u ? 30 : 3) * 864e5) return c.u; } catch (_) {}
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(apiBase() + '/.netlify/functions/place-photo?name=' + encodeURIComponent(name) + '&lat=' + g.lat + '&lon=' + g.lon, { signal: ctl.signal });
+      const j = r.ok ? await r.json() : null; const u = j && j.url ? String(j.url) : null;
+      // маленькие картинки (логотипы, превью) не годятся для заставки
+      const ok = u && await new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth >= 600 && im.naturalWidth / Math.max(1, im.naturalHeight) >= 0.9); im.onerror = () => res(false); im.src = u; });
+      const out = ok ? u : null;
+      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), u: out })); } catch (_) {}
+      return out;
+    } catch (_) { return null; } finally { clearTimeout(tm); }
+  }
+  // Название поездки как подсказка города («Белград», «TEST — Отпуск в Кёльне» → «Кёльне»)
+  const tripPlace = trip => String((trip && (trip.destination || trip.name)) || '').replace(/^\s*test\s*[—–-]\s*/i, '').replace(/\d{4}/g, '').trim();
+  // Главное фото аэропорта: объект Wikidata с этим IATA-кодом (P238) → его фото (P18)
+  async function airportPhoto(code) {
+    code = String(code || '').toUpperCase(); if (!/^[A-Z]{3}$/.test(code)) return null;
+    const k = 'st_bk_ap_' + code;
+    try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 60 * 864e5) return c.u; } catch (_) {}
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 9000);
+    try {
+      const API = 'https://www.wikidata.org/w/api.php?format=json&origin=*';
+      const s = await (await fetch(API + '&action=query&list=search&srlimit=5&srsearch=' + encodeURIComponent('haswbstatement:P238=' + code), { signal: ctl.signal })).json();
+      const ids = ((s.query && s.query.search) || []).map(x => x.title); let u = null;
+      if (ids.length) {
+        const e = await (await fetch(API + '&action=wbgetentities&props=claims|labels&languages=en&ids=' + ids.join('|'), { signal: ctl.signal })).json();
+        const ents = Object.values(e.entities || {}).filter(x => (x.claims && x.claims.P238 || []).some(c => (c.mainsnak.datavalue || {}).value === code));
+        // сам аэропорт, а не его вокзал / авиабаза рядом
+        ents.sort((a, b) => (/airport|flughafen|aeropuerto|a[ée]roport|aeroporto|lotnisko/i.test(((b.labels || {}).en || {}).value || '') ? 1 : 0) - (/airport|flughafen|aeropuerto|a[ée]roport|aeroporto|lotnisko/i.test(((a.labels || {}).en || {}).value || '') ? 1 : 0));
+        for (const x of ents) {
+          const f = ((x.claims.P18 || [])[0] || {}).mainsnak; const file = f && f.datavalue && f.datavalue.value;
+          if (file && !/\.svg$|map|karte|plan|logo|diagram/i.test(file)) { u = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=1200'; break; }
+        }
+      }
+      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), u })); } catch (_) {}
+      return u;
+    } catch (_) { return null; } finally { clearTimeout(tm); }
+  }
+  // Все подходящие картинки брони по порядку: сначала именно это место, потом его окрестности и город
+  async function heroCands(b, trip) {
+    const P = window.STPlacePhoto; if (!P || b.photo) return [];
     const url = r => (r && r.url && !r.flag ? r.url : null);
+    const out = []; const add = u => { if (u && !out.includes(u)) out.push(u); };
     if (b.cat === 'flight') {
       const T = await loadTools().catch(() => null), to = String(b.to || '').trim();
       let city = to.replace(/\s*\(.*\)\s*/, '');
       if (T && /^[A-Za-z]{3}$/.test(to)) { const db = await T.loadDb().catch(() => null); const a = db && db.byCode.get(to.toUpperCase()); if (a) city = T.cityShort(a); }
-      return city ? url(await P.photo(city, { prefer: 'banner', width: 1200 })) : null;
+      // главное фото аэропорта прилёта (если занято другой бронью — аэропорта вылета);
+      // нет фото аэропорта в открытом доступе — нейтральная картинка перелёта (не город и не случайное место)
+      add(await airportPhoto(to));
+      add(await airportPhoto(b.from));
+      return out;
     }
-    const g = b.place ? await geocodeOnce(b.place) : null;
+    // координаты места: по адресу, а если адреса нет (скриншот Expedia) — по названию + городу поездки
+    const tp = tripPlace(trip);
+    let g = b.place ? await geocodeOnce(b.place) : null;
+    if (!g && b.title && b.cat !== 'transport') g = await geocodeOnce(b.title + (tp ? ', ' + tp : ''));
     const near = g ? { lat: g.lat, lon: g.lon } : null;
-    if (near && b.title) { const r = url(await P.photo(b.title, Object.assign({ width: 1200 }, near))); if (r) return r; }
-    const city = cityOfAddr(b.place);
-    if (b.title && b.cat !== 'transport') { const r = await commonsPhoto(b.title, city); if (r) return r; }
-    return city ? url(await P.photo(city, Object.assign({ prefer: 'banner', width: 1200 }, near || {}))) : null;
+    if (near && b.title) add(url(await P.photo(b.title, Object.assign({ width: 1200 }, near))));
+    if (near && b.title && b.cat !== 'transport' && !out.length) add(await hotelPhoto(b.title, near));
+    const city = cityOfAddr(b.place) || (g && g.city) || '';
+    if (b.title && b.cat !== 'transport' && !out.length) add(await commonsPhoto(b.title, city));
+    // точного фото нет — нейтральная картинка категории (места рядом и вид города могут сбить с толку)
+    return out;
   }
+  async function heroOf(b, trip) { return (await heroCands(b, trip))[0] || null; }
+  const photoFile = u => { try { return decodeURIComponent(String(u).replace(/[?#].*$/, '').split('/').pop()).toLowerCase().replace(/_/g, ' '); } catch (_) { return String(u); } };
   const hueOf = s => { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const fileSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' ' + tr('МБ') : Math.max(1, Math.round(b / 1024)) + ' ' + tr('КБ');
 
@@ -432,6 +489,10 @@
     .bk-review{display:flex;gap:14px;padding:14px;background:var(--bk-soft);border-color:transparent}
     .bk-review b{display:block;font-weight:800;margin-bottom:3px}
     .bk-review span{font-size:.84rem;color:var(--t2);line-height:1.4}
+    .bk-next{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px dashed var(--bk-line,var(--b1));cursor:default}
+    .bk-next-row{display:flex;gap:12px;align-items:center}.bk-next-row>svg,.bk-next-row>i{width:20px;height:20px;color:var(--ac2,#6c63ff);flex:none}
+    .bk-next-row b{display:block;font-weight:800;font-size:.86rem}.bk-next-row span,.bk-next-row small{display:block;font-size:.82rem;color:var(--t2)}
+    .bk-next-note{font-size:.76rem;color:var(--t3,var(--t2))}
     .bk-prog{height:8px;border-radius:8px;background:var(--hub-soft);overflow:hidden}
     .bk-prog i{display:block;height:100%;width:6%;background:var(--bk-grad);border-radius:8px;transition:width .3s}
     .bk-apopt{display:flex;align-items:center;gap:14px;padding:12px 14px}
@@ -449,7 +510,105 @@
   STHub.registerService('bookings', ctx => {
     const store = ctx.store;
     let items = store.get('items', []);
-    const save = () => store.set('items', items);
+    // Картинки броней без повторов: у каждой брони своя, и не та же, что у карточки поездки
+    let heroMemo = { key: '', p: null };
+    function heroes() {
+      const sorted = [...items].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.time || '').localeCompare(String(b.time || '')));
+      const key = (ctx.trip && ctx.trip.id) + '|' + sorted.map(b => [b.id, b.cat, b.title, b.place, b.to, b.photo ? 1 : 0].join(':')).join(',');
+      if (heroMemo.key === key && heroMemo.p) return heroMemo.p;
+      heroMemo = { key, p: (async () => {
+        const used = new Set(), res = new Map();
+        try { const t = window.STPlacePhoto && ctx.trip ? await STPlacePhoto.forTrip(ctx.trip, {}) : null; JSON.stringify(t || '', (k, v) => { if (k === 'url' && typeof v === 'string') used.add(photoFile(v)); return v; }); } catch (_) {}
+        for (const b of sorted) {
+          if (b.photo) continue;
+          const cs = await heroCands(b, ctx.trip).catch(() => []);
+          const u = cs.find(x => !used.has(photoFile(x)));
+          if (u) { used.add(photoFile(u)); res.set(b.id, u); }
+        }
+        return res;
+      })() };
+      return heroMemo.p;
+    }
+    const heroFor = b => heroes().then(m => m.get(b.id) || null);
+    // ---------- Синхронизация: брони общие для поездки (Supabase, миграция 029) ----------
+    // Локальная копия остаётся (работает без сети); изменения уходят в базу, при открытии — подтягиваются.
+    // shadow[id] — версия брони, которая уже есть в базе; up — файлы документов, уже загруженные в базу.
+    const SY = { shadow: store.get('sync', {}), up: new Set(store.get('upfiles', [])), off: false, busy: Promise.resolve(), timer: 0 };
+    const clean = b => { const o = Object.assign({}, b); delete o._auto; delete o.updatedAt; return JSON.stringify(o); };
+    const persistSync = () => { store.set('sync', SY.shadow); store.set('upfiles', [...SY.up]); };
+    async function rpc(fn, args) {
+      try {
+        const tok = typeof S !== 'undefined' && S ? S : null; /* global S, getMemberKey */
+        if (!ctx.trip || !tok || !tok.inviteToken) return { error: 'offline' };
+        const sb = await ctx.supabase(); if (!sb) return { error: 'connection' };
+        const { data, error } = await sb.rpc(fn, Object.assign({ p_invite_token: tok.inviteToken, p_admin_token: tok.adminToken || null,
+          p_member_key: typeof getMemberKey === 'function' ? getMemberKey() : null }, args || {}));
+        if (error) return { error: /PGRST202|Could not find|does not exist/i.test((error.code || '') + ' ' + (error.message || '')) ? 'no_migration' : 'connection' };
+        return data || {};
+      } catch (_) { return { error: 'connection' }; }
+    }
+    const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
+    async function pushAll() {
+      if (SY.off) return;
+      for (const b of items.slice()) {
+        const h = clean(b);
+        if (SY.shadow[b.id] !== h) {
+          const r = await rpc('save_trip_booking', { p_id: b.id, p_data: b });
+          if (r.error) { if (r.error === 'no_migration') SY.off = true; return; }
+          SY.shadow[b.id] = h; persistSync();
+        }
+        for (const d of b.docs || []) for (const f of d.files || []) {
+          if (SY.up.has(f.id)) continue;
+          const blob = await DB.get(f.id).catch(() => null); if (!blob) continue;
+          if (blob.size > 8 * 1048576) { SY.up.add(f.id); continue; } // больше 8 МБ — остаётся только на этом устройстве
+          const r = await rpc('put_booking_file', { p_id: f.id, p_booking_id: b.id, p_name: f.name || '', p_mime: f.type || blob.type || '', p_data_b64: await b64(blob) });
+          if (r.error) return;
+          SY.up.add(f.id); persistSync();
+        }
+      }
+      for (const id of Object.keys(SY.shadow)) if (!items.some(b => b.id === id)) {
+        const r = await rpc('delete_trip_booking', { p_id: id }); if (r.error) return;
+        delete SY.shadow[id]; persistSync();
+      }
+      const live = new Set(items.flatMap(b => (b.docs || []).flatMap(d => (d.files || []).map(f => f.id))));
+      for (const id of [...SY.up]) if (!live.has(id)) {
+        const r = await rpc('delete_booking_file', { p_id: id }); if (r.error) return;
+        SY.up.delete(id); persistSync();
+      }
+    }
+    async function pull() {
+      const r = await rpc('list_trip_bookings');
+      if (r.error || !r.ok) { if (r.error === 'no_migration') SY.off = true; return false; }
+      let changed = false;
+      const onServer = new Set();
+      for (const sv of r.bookings || []) {
+        onServer.add(sv.id);
+        const i = items.findIndex(b => b.id === sv.id), local = items[i];
+        if (sv.deleted) {
+          // удалили на другом устройстве: убираем, если здесь её после синхронизации не меняли
+          if (local && SY.shadow[sv.id] === clean(local)) { items.splice(i, 1); changed = true; delete SY.shadow[sv.id]; }
+          else if (!local) delete SY.shadow[sv.id];
+          continue;
+        }
+        const data = sv.data || {}; data.id = sv.id; const sh = clean(data);
+        if (!local) { items.push(data); SY.shadow[sv.id] = sh; changed = true; continue; }
+        const lh = clean(local);
+        if (lh === sh) SY.shadow[sv.id] = sh;
+        else if (SY.shadow[sv.id] === lh || +(data.updatedAt || 0) > +(local.updatedAt || 0)) { items[i] = data; SY.shadow[sv.id] = sh; changed = true; }
+      }
+      // в базе её нет (например, база очищена) — отправим заново
+      Object.keys(SY.shadow).forEach(id => { if (!onServer.has(id)) delete SY.shadow[id]; });
+      (r.files || []).forEach(f => SY.up.add(f.id));
+      persistSync();
+      if (changed) store.set('items', items);
+      return changed;
+    }
+    const syncSoon = () => { clearTimeout(SY.timer); SY.timer = setTimeout(() => { SY.busy = SY.busy.then(pushAll).catch(() => {}); }, 600); };
+    const save = () => {
+      items.forEach(b => { if (SY.shadow[b.id] !== clean(b)) b.updatedAt = Date.now(); });
+      store.set('items', items); syncSoon();
+    };
+    let view = 'list', listScreen = null;
     let filter = 'all';
     const tripCur = (ctx.trip && ctx.trip.currency) || 'EUR';
 
@@ -511,6 +670,7 @@
         title: 'Бронирования',
         action: { icon: 'plus', label: 'Добавить бронь', cls: 'bk-plus', onClick: () => openForm(null, openList) },
         render(body, screen) {
+          view = 'list'; listScreen = screen;
           const list = items.filter(b => filter === 'all' || b.cat === filter).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
           // группы: жильё — по периоду, остальное — по дню начала
           const groups = [];
@@ -543,7 +703,7 @@
           // картинка в списке — та же, что в шапке брони (подставляется, когда найдена)
           body.querySelectorAll('[data-id]').forEach(row => {
             const b = items.find(x => x.id === row.dataset.id); if (!b || b.photo) return;
-            heroOf(b).then(u => {
+            heroFor(b).then(u => {
               if (!u || !row.isConnected) return;
               const small = u.replace(/width=\d+/, 'width=400'), n = new Image();
               n.onload = () => { const old = row.querySelector('.bk-thumb, .bk-ic'); if (!old) return; const im = document.createElement('img'); im.className = 'bk-thumb'; im.alt = ''; im.src = small; old.replaceWith(im); };
@@ -633,7 +793,16 @@
     }
 
     async function getFile(f) {
-      const blob = await DB.get(f.id);
+      let blob = await DB.get(f.id).catch(() => null);
+      if (!blob) { // документ добавлен на другом устройстве — берём из базы и кладём сюда
+        const r = await rpc('get_booking_file', { p_id: f.id });
+        if (r && r.ok && r.data) {
+          const bin = atob(r.data), u8 = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          blob = new Blob([u8], { type: r.mime || f.type || 'application/octet-stream' });
+          DB.put(f.id, blob).catch(() => {}); SY.up.add(f.id); persistSync();
+        }
+      }
       if (!blob) throw new Error('нет файла');
       return blob;
     }
@@ -652,6 +821,7 @@
     }
 
     function openItem(id) {
+      view = 'item';
       const b = items.find(x => x.id === id);
       if (!b) { openList(); return; }
       ctx.openScreen({
@@ -703,7 +873,7 @@
           `;
           body.querySelectorAll('[data-edit]').forEach(x => x.addEventListener('click', () => openForm(b, () => openItem(b.id))));
           // заставка этой брони и логотип авиакомпании — подгружаются, когда найдены
-          heroOf(b).then(u => { const im = body.querySelector('.bk-hero > img'); if (!u || !im || !im.isConnected) return; const n = new Image(); n.onload = () => { im.src = u; }; n.src = u; }).catch(() => {});
+          heroFor(b).then(u => { const im = body.querySelector('.bk-hero > img'); if (!u || !im || !im.isConnected) return; const n = new Image(); n.onload = () => { im.src = u; }; n.src = u; }).catch(() => {});
           if (b.cat === 'flight') airlineCode(b).then(code => {
             if (!code) return;
             const n = new Image(); n.alt = b.provider || code;
@@ -713,7 +883,7 @@
             };
             n.src = LOGO(code);
           }).catch(() => {});
-          body.querySelector('[data-map]')?.addEventListener('click', () => window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.place), '_blank'));
+          body.querySelector('[data-map]')?.addEventListener('click', () => window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.place) + '&hl=' + encodeURIComponent(LANG()), '_blank'));
           body.querySelector('[data-copy]')?.addEventListener('click', e => {
             const v = e.currentTarget.dataset.copy;
             (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => ctx.toast('Номер скопирован'), () => ctx.toast(v));
@@ -739,9 +909,14 @@
             if (!wasOpen) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
           });
           body.querySelector('[data-q="route"]').addEventListener('click', () => {
-            const dest = b.cat === 'flight' ? [b.from, b.fromCity, 'airport'].filter(Boolean).join(' ') : b.place;
+            // адреса нет (скриншот Expedia без адреса) — ведём по названию места и городу поездки:
+            // Google Карты сами находят «Nobel Design Hotel, Белград»
+            const tp = tripPlace(ctx.trip);
+            const dest = b.cat === 'flight' ? [b.from, b.fromCity, 'airport'].filter(Boolean).join(' ')
+              : (b.place || (b.title ? b.title + (tp && !String(b.title).toLowerCase().includes(tp.toLowerCase()) ? ', ' + tp : '') : ''));
             if (!dest) { ctx.toast('Добавьте адрес, чтобы построить маршрут'); return; }
-            window.open('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dest), '_blank');
+            // навигация на языке приложения (hl), на телефоне открывается приложение Google Карты
+            window.open('https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(dest) + '&hl=' + encodeURIComponent(LANG()), '_blank');
           });
           body.querySelector('[data-q="copy"]').addEventListener('click', () => {
             const v = b.code || b.number;
@@ -835,6 +1010,7 @@
     // opts.review = { file, name, kind, idx, total } — проверка брони из загруженного файла
     // opts.next() — открыть следующую бронь из того же файла (если есть)
     function openForm(src, back, opts) {
+      view = 'form';
       const o = opts || {};
       const isNew = !src || !items.some(x => x.id === src.id);
       const draft = src ? Object.assign({}, src, { status: STATUS[src.status] ? src.status : 'confirmed' })
@@ -859,10 +1035,19 @@
           const fl = draft.cat === 'flight';
           const curs = [...new Set([tripCur, ...CURRENCIES, draft.currency].filter(Boolean))];
           const statusSel = `<div class="bk-f"><i data-lucide="badge-check"></i><select id="b-status">${Object.entries(STATUS).map(([k, s]) => `<option value="${k}"${draft.status === k ? ' selected' : ''}>${s.full}</option>`).join('')}</select></div>`;
+          // Остальные брони из того же файла (обратный рейс и т. п.) — видно сразу, что они не потерялись
+          const rest = (o.review && o.review.rest) || [];
+          const nextCard = rest.length ? `<div class="bk-card bk-next">${rest.map(n => {
+            const back = n.cat === 'flight' && draft.cat === 'flight' && n.from && n.from === draft.to && n.to === draft.from;
+            const lbl = back ? 'Обратный рейс' : n.cat === 'flight' ? 'Следующий рейс' : 'Следующая бронь';
+            return `<div class="bk-next-row"><i data-lucide="${n.cat === 'flight' ? 'plane' : 'calendar'}"></i><div><b>${lbl}</b>
+              <span translate="no">${esc(n.cat === 'flight' ? (n.from || '') + ' → ' + (n.to || '') : (n.title || ''))}${n.number ? ' · ' + esc(n.number) : ''}</span>
+              <small translate="no">${n.date ? esc(dayName(n.date)) : ''}${n.time ? ', ' + esc(n.time) : ''}</small></div></div>`; }).join('')}
+            <span class="bk-next-note">Откроется для проверки после сохранения этой брони.</span></div>` : '';
           body.innerHTML = `
             ${o.review ? `<div class="bk-card bk-review"><span class="bk-ic"><i data-lucide="sparkles"></i></span><div>
                 <b>${o.review.total > 1 ? '<span translate="no">' + esc(tr('Бронь')) + ' ' + o.review.idx + '/' + o.review.total + ' · </span>' : ''}<span>Проверьте данные</span></b>
-                <span>Заполнено из файла «${esc(o.review.name)}». Поля в фиолетовой рамке найдены автоматически. Исправьте, если нужно, и нажмите «Всё верно».</span></div></div>`
+                <span><span>Заполнено из файла:</span> «${esc(o.review.name)}». <span>Поля в фиолетовой рамке найдены автоматически. Исправьте, если нужно, и сохраните.</span></span></div></div>${nextCard}`
               : `<button class="bk-card bk-upload" type="button" data-a="import"><span class="bk-ic"><i data-lucide="file-up"></i></span>
                 <span class="bk-txt"><b>Загрузить подтверждение брони</b><span class="bk-sub" style="white-space:normal">PDF или фото билета — приложение заполнит бронь само</span></span><i data-lucide="chevron-right" class="bk-go"></i></button>
                 <input type="file" id="b-import" accept="application/pdf,image/*" hidden>`}
@@ -1022,7 +1207,7 @@
         let found = [];
         if (res.cat === 'flight' && res.segments.length) {
           found = res.segments.map(s => ({ cat: 'flight', from: s.from, to: s.to, fromCity: s.fromCity, toCity: s.toCity, fromName: apName(s.from), toName: apName(s.to),
-            number: s.number, provider: s.provider, date: s.date, time: s.time, endDate: s.endDate || '', endTime: s.endTime, code: res.code, people: res.people, seats: res.seats,
+            number: s.number, provider: s.provider, date: s.date, time: s.time, endDate: s.endDate || (s.endTime ? s.date : ''), endTime: s.endTime, code: res.code, people: res.people, seats: res.seats,
             price: '', currency: '' }));
           // цена обычно общая на всю бронь: ставим на первый рейс, чтобы «Итого» было верным
           if (res.price) { found[0].price = res.price; found[0].currency = res.currency || tripCur; if (found.length > 1) found[0].note = 'Цена за все рейсы этой брони (' + found.length + ')'; }
@@ -1088,7 +1273,7 @@
         const name = file.name || 'бронь';
         const run = i => {
           openForm(list[i], i === 0 ? back : openList, {
-            review: { file, name, kind, idx: i + 1, total: list.length },
+            review: { file, name, kind, idx: i + 1, total: list.length, rest: list.slice(i + 1) },
             next: () => { if (i + 1 < list.length) { run(i + 1); return true; } return false; }
           });
         };
@@ -1141,5 +1326,11 @@
 
     openList();
     if (openFirst && items.some(b => b.id === openFirst)) openItem(openFirst);
+    // общие брони поездки: подтянуть из базы, потом отправить свои (в т. ч. добавленные до синхронизации)
+    SY.busy = pull().then(changed => {
+      const here = () => (document.getElementById('pg-module') || {}).dataset?.module === 'bookings';
+      if (changed && view === 'list' && listScreen && here()) { heroMemo = { key: '', p: null }; try { listScreen.refresh(); } catch (_) {} }
+      if (!changed && openFirst && view === 'list' && items.some(b => b.id === openFirst)) openItem(openFirst);
+    }).then(pushAll).catch(() => {});
   });
 })();
