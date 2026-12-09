@@ -88,7 +88,7 @@
     .tr-note{font-size:.74rem;color:var(--t2);text-align:center;margin:18px 4px 4px;line-height:1.5}
     .tr-note a{color:inherit}
     .tr-map{height:230px;border-radius:20px;overflow:hidden;border:1px solid var(--hub-card-b);background:var(--hub-card);margin-bottom:14px}
-    .tr-mapw{position:relative}.tr-me{position:absolute;right:10px;bottom:24px;z-index:500;width:40px;height:40px;border-radius:12px;border:0;background:#fff;color:#2563EB;box-shadow:0 2px 10px rgba(0,0,0,.25);display:none;align-items:center;justify-content:center;cursor:pointer}
+    .tr-mapw{position:relative}.tr-me{position:absolute;right:10px;bottom:24px;z-index:500;width:40px;height:40px;border-radius:12px;border:0;background:#fff;color:#15803D;box-shadow:0 2px 10px rgba(0,0,0,.25);display:none;align-items:center;justify-content:center;cursor:pointer}
     .tr-me svg{width:20px;height:20px}.tr-me.on{display:flex}
     .tr-tl{position:relative;padding-left:34px}
     .tr-st{position:relative;padding:4px 0 10px}
@@ -584,17 +584,20 @@
             // «Вы здесь»: синяя точка, движется вместе с вами, пока открыт маршрут
             if (!('geolocation' in navigator)) return;
             const meBtn = body.querySelector('[data-a="me"]');
-            let me = null, ring = null, first = true;
+            let me = null, halo = null, ring = null, first = true;
             const onPos = p => {
               if (!el.isConnected) { stopWatch(); return; }
               const ll = [p.coords.latitude, p.coords.longitude], acc = Math.min(p.coords.accuracy || 0, 500);
               if (!me) {
-                ring = L.circle(ll, { radius: acc, color: '#2563EB', weight: 1, fillColor: '#2563EB', fillOpacity: .12, interactive: false }).addTo(map);
-                me = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }).addTo(map);
+                // зелёная точка «Вы здесь»: отличается от синих линий и точек маршрута;
+                // белое кольцо с тёмной обводкой — видна и на зелёных участках карты (парки, лес)
+                ring = L.circle(ll, { radius: acc, color: '#15803D', weight: 1, opacity: .6, fillColor: '#22C55E', fillOpacity: .12, interactive: false }).addTo(map);
+                halo = L.circleMarker(ll, { radius: 11, color: '#0F172A', weight: 1.5, opacity: .7, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map);
+                me = L.circleMarker(ll, { radius: 7, color: '#14532D', weight: 1, fillColor: '#16A34A', fillOpacity: 1 }).addTo(map);
                 me.bindTooltip(window.STModuleUI ? STModuleUI.translate('Вы здесь') : 'Вы здесь');
                 if (meBtn) meBtn.classList.add('on');
-              } else { me.setLatLng(ll); ring.setLatLng(ll).setRadius(acc); }
-              me.bringToFront();
+              } else { me.setLatLng(ll); halo.setLatLng(ll); ring.setLatLng(ll).setRadius(acc); }
+              halo.bringToFront(); me.bringToFront();
               // первая точка: если вы вне видимой части маршрута — показать и маршрут, и вас
               if (first) { first = false; if (!all.length || !map.getBounds().contains(ll)) map.fitBounds(L.latLngBounds(all.length ? all.concat([ll]) : [ll]), { padding: [24, 24], maxZoom: 16 }); }
             };
