@@ -596,7 +596,7 @@
               } else { me.setLatLng(ll); ring.setLatLng(ll).setRadius(acc); }
               me.bringToFront();
               // первая точка: если вы вне видимой части маршрута — показать и маршрут, и вас
-              if (first) { first = false; if (!map.getBounds().contains(ll)) map.fitBounds(L.latLngBounds(all.length ? all.concat([ll]) : [ll]), { padding: [24, 24], maxZoom: 16 }); }
+              if (first) { first = false; if (!all.length || !map.getBounds().contains(ll)) map.fitBounds(L.latLngBounds(all.length ? all.concat([ll]) : [ll]), { padding: [24, 24], maxZoom: 16 }); }
             };
             if (meBtn) meBtn.addEventListener('click', () => { if (me) map.setView(me.getLatLng(), Math.max(map.getZoom(), 16), { animate: true }); });
             try { S.watch = navigator.geolocation.watchPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 }); } catch (_) {}
