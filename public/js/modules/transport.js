@@ -88,6 +88,8 @@
     .tr-note{font-size:.74rem;color:var(--t2);text-align:center;margin:18px 4px 4px;line-height:1.5}
     .tr-note a{color:inherit}
     .tr-map{height:230px;border-radius:20px;overflow:hidden;border:1px solid var(--hub-card-b);background:var(--hub-card);margin-bottom:14px}
+    .tr-mapw{position:relative}.tr-me{position:absolute;right:10px;bottom:24px;z-index:500;width:40px;height:40px;border-radius:12px;border:0;background:#fff;color:#15803D;box-shadow:0 2px 10px rgba(0,0,0,.25);display:none;align-items:center;justify-content:center;cursor:pointer}
+    .tr-me svg{width:20px;height:20px}.tr-me.on{display:flex}
     .tr-tl{position:relative;padding-left:34px}
     .tr-st{position:relative;padding:4px 0 10px}
     .tr-st::before{content:"";position:absolute;left:-26px;top:9px;width:12px;height:12px;border-radius:50%;background:var(--hub-card);border:3px solid var(--c,#6a4df4)}
@@ -534,29 +536,32 @@
       </button>`;
     }
 
+    // слежение за местоположением на экране маршрута — выключаем при выходе с экрана
+    function stopWatch() { if (S.watch != null) { try { navigator.geolocation.clearWatch(S.watch); } catch (_) {} S.watch = null; } }
     function openDetail(it) {
       ctx.openScreen({
         title: hm(it.startTime) + ' – ' + hm(it.endTime),
-        onBack: () => main(),
+        onBack: () => { stopWatch(); main(); },
         render(body) {
+          stopWatch();
           const tl = [];
           it.legs.forEach((l, i) => {
             const c = l.mode === 'WALK' ? 'var(--t2)' : colorOf(l);
             if (i === 0) tl.push(`<div class="tr-st" style="--c:${c}"><span class="t">${hm(l.startTime)}</span><b>${esc(l.from.name === 'START' ? (S.from.name || 'Старт') : l.from.name)}</b></div>`);
             if (l.mode === 'WALK') {
-              tl.push(`<div class="tr-seg walk"><span class="tr-walk"><i data-lucide="footprints"></i></span> Пешком ${dur(l.duration)}${l.distance ? ' · ' + km(l.distance) : ''}</div>`);
+              tl.push(`<div class="tr-seg walk"><span class="tr-walk"><i data-lucide="footprints"></i></span> <span>Пешком</span> ${dur(l.duration)}${l.distance ? ' · ' + km(l.distance) : ''}</div>`);
             } else {
               const [ic, name] = modeOf(l.mode); const stops = l.intermediateStops || [];
-              tl.push(`<div class="tr-seg" style="--c:${c}"><span class="tr-badge" style="background:${c};color:${textOf(l)}"><i data-lucide="${ic}"></i>${esc(lineOf(l))}</span>${esc(name)}${l.headsign ? ' → ' + esc(l.headsign) : ''}
+              tl.push(`<div class="tr-seg" style="--c:${c}"><span class="tr-badge" style="background:${c};color:${textOf(l)}"><i data-lucide="${ic}"></i>${esc(lineOf(l))}</span><span>${esc(name)}</span>${l.headsign ? ' → ' + esc(l.headsign) : ''}
                 <div>${dur(l.duration)}${stops.length ? ' · ' + (stops.length + 1) + ' ' + plural(stops.length + 1, 'остановка', 'остановки', 'остановок') : ''}${l.from.track ? ' · путь/платформа ' + esc(l.from.track) : ''}${l.agencyName ? ' · ' + esc(l.agencyName) : ''}</div>
                 ${stops.length ? `<details><summary>Остановки</summary><ol>${stops.map(s => `<li>${esc(s.name)}${s.arrival ? ' · ' + hm(s.arrival) : ''}</li>`).join('')}</ol></details>` : ''}</div>`);
             }
             const last = i === it.legs.length - 1;
             tl.push(`<div class="tr-st" style="--c:${last ? '#E5484D' : (it.legs[i + 1] && it.legs[i + 1].mode !== 'WALK' ? colorOf(it.legs[i + 1]) : c)}"><span class="t">${hm(l.endTime)}</span><b>${esc(l.to.name === 'END' ? (S.to.name || 'Финиш') : l.to.name)}</b></div>`);
           });
-          body.innerHTML = `<div class="tr-map" id="tr-map"></div>
+          body.innerHTML = `<div class="tr-mapw"><div class="tr-map" id="tr-map"></div><button class="tr-me" type="button" data-a="me" aria-label="Вы здесь"><i data-lucide="locate-fixed"></i></button></div>
             <div class="st-card" style="margin-bottom:12px"><b style="font-size:1.05rem">${dur(it.duration)}</b>
-              <div class="st-muted">${it.transfers ? it.transfers + ' ' + plural(it.transfers, 'пересадка', 'пересадки', 'пересадок') : 'без пересадок'} · ${esc(S.from.name)} → ${esc(S.to.name)}</div></div>
+              <div class="st-muted">${it.transfers ? it.transfers + ' <span>' + plural(it.transfers, 'пересадка', 'пересадки', 'пересадок') + '</span>' : '<span>без пересадок</span>'} · <span>${esc(S.from.name)}</span> → <span>${esc(S.to.name)}</span></div></div>
             <div class="tr-tl">${tl.join('')}</div>
             <a class="tr-opt" href="${esc(gmaps('transit'))}" target="_blank" rel="noopener" style="margin-top:8px"><span class="tr-logo" style="background:#e8f0fe;color:#1a73e8"><i data-lucide="map"></i></span><span><b>Открыть в Google Maps</b><small>Навигация по этому маршруту</small></span><i data-lucide="external-link"></i></a>
             <div class="tr-note">Расписание: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a> · карта © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>`;
@@ -576,6 +581,28 @@
               L.circleMarker(all[all.length - 1], { radius: 7, color: '#E5484D', fillColor: '#fff', fillOpacity: 1, weight: 4 }).addTo(map);
               map.fitBounds(L.latLngBounds(all), { padding: [24, 24] });
             }
+            // «Вы здесь»: синяя точка, движется вместе с вами, пока открыт маршрут
+            if (!('geolocation' in navigator)) return;
+            const meBtn = body.querySelector('[data-a="me"]');
+            let me = null, halo = null, ring = null, first = true;
+            const onPos = p => {
+              if (!el.isConnected) { stopWatch(); return; }
+              const ll = [p.coords.latitude, p.coords.longitude], acc = Math.min(p.coords.accuracy || 0, 500);
+              if (!me) {
+                // зелёная точка «Вы здесь»: отличается от синих линий и точек маршрута;
+                // белое кольцо с тёмной обводкой — видна и на зелёных участках карты (парки, лес)
+                ring = L.circle(ll, { radius: acc, color: '#15803D', weight: 1, opacity: .6, fillColor: '#22C55E', fillOpacity: .12, interactive: false }).addTo(map);
+                halo = L.circleMarker(ll, { radius: 11, color: '#0F172A', weight: 1.5, opacity: .7, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map);
+                me = L.circleMarker(ll, { radius: 7, color: '#14532D', weight: 1, fillColor: '#16A34A', fillOpacity: 1 }).addTo(map);
+                me.bindTooltip(window.STModuleUI ? STModuleUI.translate('Вы здесь') : 'Вы здесь');
+                if (meBtn) meBtn.classList.add('on');
+              } else { me.setLatLng(ll); halo.setLatLng(ll); ring.setLatLng(ll).setRadius(acc); }
+              halo.bringToFront(); me.bringToFront();
+              // первая точка: если вы вне видимой части маршрута — показать и маршрут, и вас
+              if (first) { first = false; if (!all.length || !map.getBounds().contains(ll)) map.fitBounds(L.latLngBounds(all.length ? all.concat([ll]) : [ll]), { padding: [24, 24], maxZoom: 16 }); }
+            };
+            if (meBtn) meBtn.addEventListener('click', () => { if (me) map.setView(me.getLatLng(), Math.max(map.getZoom(), 16), { animate: true }); });
+            try { S.watch = navigator.geolocation.watchPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 }); } catch (_) {}
           }).catch(() => { const el = body.querySelector('#tr-map'); if (el) el.style.display = 'none'; });
         }
       });
@@ -583,6 +610,7 @@
 
     // ---------- главный экран ----------
     function main() {
+      stopWatch();
       ctx.openScreen({
         title: ctx.title,
         render(body, screen) {
