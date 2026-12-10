@@ -4739,8 +4739,7 @@ function updateMoSummary() {
     }
   }
   // Если ниже в updateMoSummary есть вывод сумм по каждому участнику через fm(...),
-  // также добавьте вторым параметром cur: fm(cents / 100, cur)
-  const ps=document.getElementById('mo-person-sum');
+   const ps=document.getElementById('mo-person-sum');
   if(ps){
     const per=moPersonCents();const names=S.members.map(m=>m.name).filter(n=>per[n]);
     const unassigned=_moItems.filter(it=>!(it.assignees||[]).length);
