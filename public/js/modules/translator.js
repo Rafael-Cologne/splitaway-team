@@ -254,6 +254,13 @@
     return null;
   }
   const warned = new Set();
+  // Подсказка заранее: голоса языка (и близкого языка) нет в списке устройства — озвучки не будет, пока его не установят
+  const voicesReady = () => { try { return speechSynthesis.getVoices().length > 0; } catch (_) { return false; } };
+  const noVoiceFor = c => !!c && 'speechSynthesis' in window && voicesReady() && !pickVoice(c);
+  const voiceHint = c => noVoiceFor(c) ? `<div class="tl-voice"><i data-lucide="volume-x"></i><span>${NO_VOICE}</span></div>` : '';
+  // список голосов приходит не сразу — когда придёт, обновляем открытый экран, если подсказка должна появиться или исчезнуть
+  let onVoices = null;
+  if ('speechSynthesis' in window && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { try { onVoices && onVoices(); } catch (_) {} });
   const NO_VOICE = 'Нет голоса для этого языка на устройстве. Добавьте его: «Синтез речи» (Android), «Язык и регион» (Windows), «Устное содержимое» (iPhone).';
   // «ru_RU» (старые Android) → «ru-RU»: с подчёркиванием Chrome на Android молча не читает
   const bcp = x => String(x || '').replace(/_/g, '-');
@@ -488,6 +495,8 @@
     .tl-act svg{width:20px;height:20px}
     .tl-act.fav svg{fill:#f5a623;stroke:#f5a623}
     .tl-note{margin-top:10px;font-size:.84rem;color:var(--t2);line-height:1.4}
+    .tl-voice{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(245,166,35,.12);color:var(--text);font-size:.84rem;line-height:1.4}
+    .tl-voice svg{width:18px;height:18px;flex-shrink:0;margin-top:1px;color:#d98a00}
     .tl-err{margin-top:12px;padding:12px 14px;border-radius:16px;background:rgba(229,38,44,.08);color:var(--text);font-size:.9rem;line-height:1.4}
     .tl-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
     .tl-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 10px 18px;border-radius:26px;border:1px solid var(--hub-card-b);background:var(--hub-card);box-shadow:var(--hub-shadow);font:inherit;color:var(--text);cursor:pointer;text-align:center}
@@ -670,6 +679,12 @@
     if (!manual && trip && !tripCC(trip)) detectTripCC(trip).then(cc => { if (cc && !ctx.store.get('pair', null)?.manual) { S.b = tripLang(trip); if (cur?.id === 'tl-home') cur.refresh(); } });
 
     let cur = null;
+    // голоса загрузились позже экрана: обновляем «Перевод» и «Разговор», только если подсказка о голосе изменилась
+    onVoices = () => {
+      if (!cur || !['tl-home', 'tl-talk'].includes(cur.id) || !cur.refresh) return;
+      const el = document.querySelector('.tl-voice');
+      if (!!el !== noVoiceFor(foreign())) cur.refresh();
+    };
     const screenOf = (id, title, render, back) => { cur = ctx.openScreen({ id, title, render, onBack: back || home }); cur.id = id; return cur; };
 
     // ===== Главный экран =====
@@ -694,6 +709,7 @@
                 <button class="tl-swap" type="button" data-a="swap" aria-label="Поменять языки" ${S.b ? '' : 'disabled'}><i data-lucide="arrow-left-right"></i></button>
                 <button class="tl-lang" type="button" data-a="lb">${S.b ? `${flag(S.b)}${S.b.toUpperCase()}` : '<span class="tl-select-lang">Выбрать язык</span>'}</button>
               </div>
+              ${voiceHint(foreign())}
               <div class="tl-input"><textarea id="tl-in" rows="1" placeholder="Введите текст или говорите…" maxlength="2000">${esc(S.text)}</textarea>
                 <button class="tl-mic" type="button" data-a="mic" aria-label="Сказать на «${esc(nm(S.a))}»"><i data-lucide="mic"></i></button></div>
               <div id="tl-out"></div>
@@ -771,6 +787,7 @@
           <div class="tl-card" style="display:flex;align-items:center;gap:10px;justify-content:center;font-weight:700">
             <button class="tl-chip" type="button" data-a="me">${flag(my)}<span>Я</span> · ${esc(nm(my))}</button><i data-lucide="arrow-left-right" style="width:18px;height:18px;color:#5b4bd6"></i>
             <button class="tl-chip" type="button" data-a="them">${flag(them)}${esc(nm(them))}</button></div>
+          ${voiceHint(them)}
           <div class="tl-chat" id="chat" style="margin-top:12px"></div>
           ${Rec ? '' : `<div class="tl-err">Голосовой ввод не поддерживается этим браузером (нужен Chrome). Можно печатать — перевод покажется крупно и озвучится.</div>
             <textarea class="tl-ta" id="tk-in" placeholder="Введите фразу…" style="margin-top:10px;min-height:70px"></textarea>`}
