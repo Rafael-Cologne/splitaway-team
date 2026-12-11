@@ -468,7 +468,7 @@
       b.querySelectorAll('[data-x]').forEach(cb => cb.addEventListener('change', () => { st.add[cb.dataset.x] = cb.checked; }));
       b.querySelector('[data-a="go"]').addEventListener('click', async () => {
         st.busy = true; st.err = ''; api.draw();
-        try {
+        try {        
           try { await adopt(st.num, st.pin, st.used); } catch (e) { console.warn('[key] ключ шифрования не сохранён на устройстве:', e && e.message || e); }
           // автоматически созданный кабинет этого устройства больше не нужен: его поездки переходят в этот кабинет
           if (cur.num && cur.num !== st.num && cur.auto) { const old = cur.num; sb().then(async c => { if (!c) return; const k = await ids(old); await c.rpc('delete_personal_key', { p_id: k.id, p_write: k.write }); }).catch(() => {}); }
@@ -507,6 +507,7 @@
   // ---------- Подключение к приложению ----------
   // при запуске: ссылка вида …/#key=… → экран «Вход по ключу» (index.html вызывает до обычной загрузки)
   function bootHash() {
+   
     if (!extract(location.hash)) return false;
     const go = () => openRestore(location.hash, true);
     if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
