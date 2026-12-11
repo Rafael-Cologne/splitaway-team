@@ -27,15 +27,33 @@
   const ntxt = key => (NEAR_TEXT[typeof getLang === 'function' ? getLang() : 'ru'] || NEAR_TEXT.en).split('|')[NEAR_KEYS.indexOf(key)] || key;
   window.STNearbyText = ntxt;
 
-  STHub.addStyles('nearby', `
-    .nb-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
-    .nb-bar .st-btn { padding: 6px 10px; font-size: 13px; }
+    STHub.addStyles('nearby', `
+    .nb-bar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .nb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 6px; width: 100%; }
+    .nb-grid .st-btn {
+      width: 100%;
+      min-width: 0;
+      padding: 7px 8px;
+      font-size: clamp(11px, 3vw, 13px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nb-filters { display: flex; gap: 6px; align-items: center; width: 100%; }
+    .nb-filters .st-input { width: auto; padding: 6px 10px; margin: 0; font-size: 13px; }
+    #nb-rad { margin-left: auto; }
     .nb-map-box { width: 100%; height: 320px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(128,128,128,0.25); margin-bottom: 12px; background: #e5e3df; }
     #nb-map { width: 100%; height: 100%; z-index: 1; }
     .nb-pin { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-size: 14px; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.35); }
     .nb-route { display: none; justify-content: space-between; align-items: center; padding: 8px 12px; margin-bottom: 10px; border-radius: 8px; background: rgba(41, 128, 185, 0.12); font-size: 13px; }
     .nb-card-on { outline: 2px solid #2980b9; }
   `);
+
+
 
   function loadHelper() {
     if (window.NearbyAPI) return Promise.resolve(window.NearbyAPI);
@@ -76,32 +94,36 @@
       title: ctx.title,
       action: { icon: 'locate-fixed', label: ntxt('findMe'), onClick: () => locate(true) },
       async render(body) {
-        body.innerHTML = `
-          <div class="nb-bar">
-            <button class="st-btn ${type === 'all' ? '' : 'st-btn-g'}" data-t="all">🌍 ${ntxt('all')}</button>
-            <button class="st-btn ${type === 'cafe' ? '' : 'st-btn-g'}" data-t="cafe">☕ ${ntxt('cafe')}</button>
-            <button class="st-btn ${type === 'shop' ? '' : 'st-btn-g'}" data-t="shop">🛒 ${ntxt('shops')}</button>
-            <button class="st-btn ${type === 'fuel' ? '' : 'st-btn-g'}" data-t="fuel">⛽ ${ntxt('fuel')}</button>
-            <select class="st-input" id="nb-rad" style="width:auto;padding:6px 10px;margin:0;margin-left:auto;">
-              <option value="1000" ${radius === 1000 ? 'selected' : ''}>1 ${ntxt('km')}</option>
-              <option value="2000" ${radius === 2000 ? 'selected' : ''}>2 ${ntxt('km')}</option>
-              <option value="5000" ${radius === 5000 ? 'selected' : ''}>5 ${ntxt('km')}</option>
-              <option value="10000" ${radius === 10000 ? 'selected' : ''}>10 ${ntxt('km')}</option>
-            </select>
-            <div style="flex-basis:100%;height:0;"></div>
-            <button class="st-btn ${type === 'ev' ? '' : 'st-btn-g'}" data-t="ev">🔌 ${ntxt('ev')}</button>
-            <button class="st-btn ${type === 'parking' ? '' : 'st-btn-g'}" data-t="parking">🅿️ ${ntxt('parking')}</button>
-            <select class="st-input" id="nb-pacc" style="width:auto;padding:6px 10px;margin:0;display:${type === 'parking' ? 'inline-block' : 'none'};">
-              <option value="all" ${pAccess === 'all' ? 'selected' : ''}>${ntxt('allParking')}</option>
-              <option value="public" ${pAccess === 'public' ? 'selected' : ''}>${ntxt('publicParking')}</option>
-              <option value="private" ${pAccess === 'private' ? 'selected' : ''}>${ntxt('privateParking')}</option>
-            </select>
-          </div>
-          <div class="nb-route" id="nb-rbar"><span id="nb-rtxt"></span><button class="st-btn st-btn-g" id="nb-roff" style="padding:4px 8px;font-size:12px;">✖</button></div>
-          <div class="nb-map-box"><div id="nb-map"></div></div>
-          <div class="st-card-title" id="nb-ttl" style="margin-bottom:8px;">${ntxt('places')}</div>
-          <div id="nb-list"></div>`;
-
+        body.innerHTML = [
+          '<div class="nb-bar">',
+          '  <div class="nb-grid">',
+          `    <button class="st-btn ${type === 'all' ? '' : 'st-btn-g'}" data-t="all" title="${esc(ntxt('all'))}">🌍 ${esc(ntxt('all'))}</button>`,
+          `    <button class="st-btn ${type === 'cafe' ? '' : 'st-btn-g'}" data-t="cafe" title="${esc(ntxt('cafe'))}">☕ ${esc(ntxt('cafe'))}</button>`,
+          `    <button class="st-btn ${type === 'shop' ? '' : 'st-btn-g'}" data-t="shop" title="${esc(ntxt('shops'))}">🛒 ${esc(ntxt('shops'))}</button>`,
+          `    <button class="st-btn ${type === 'fuel' ? '' : 'st-btn-g'}" data-t="fuel" title="${esc(ntxt('fuel'))}">⛽ ${esc(ntxt('fuel'))}</button>`,
+          `    <button class="st-btn ${type === 'ev' ? '' : 'st-btn-g'}" data-t="ev" title="${esc(ntxt('ev'))}">🔌 ${esc(ntxt('ev'))}</button>`,
+          `    <button class="st-btn ${type === 'parking' ? '' : 'st-btn-g'}" data-t="parking" title="${esc(ntxt('parking'))}">🅿️ ${esc(ntxt('parking'))}</button>`,
+          '  </div>',
+          '  <div class="nb-filters">',
+          `    <select class="st-input" id="nb-pacc" style="display:${type === 'parking' ? 'inline-block' : 'none'};">`,
+          `      <option value="all" ${pAccess === 'all' ? 'selected' : ''}>${esc(ntxt('allParking'))}</option>`,
+          `      <option value="public" ${pAccess === 'public' ? 'selected' : ''}>${esc(ntxt('publicParking'))}</option>`,
+          `      <option value="private" ${pAccess === 'private' ? 'selected' : ''}>${esc(ntxt('privateParking'))}</option>`,
+          '    </select>',
+          '    <select class="st-input" id="nb-rad">',
+          `      <option value="1000" ${radius === 1000 ? 'selected' : ''}>1 ${esc(ntxt('km'))}</option>`,
+          `      <option value="2000" ${radius === 2000 ? 'selected' : ''}>2 ${esc(ntxt('km'))}</option>`,
+          `      <option value="5000" ${radius === 5000 ? 'selected' : ''}>5 ${esc(ntxt('km'))}</option>`,
+          `      <option value="10000" ${radius === 10000 ? 'selected' : ''}>10 ${esc(ntxt('km'))}</option>`,
+          '    </select>',
+          '  </div>',
+          '</div>',
+          '<div class="nb-route" id="nb-rbar"><span id="nb-rtxt"></span><button class="st-btn st-btn-g" id="nb-roff" style="padding:4px 8px;font-size:12px;">✖</button></div>',
+          '<div class="nb-map-box"><div id="nb-map"></div></div>',
+          `<div class="st-card-title" id="nb-ttl" style="margin-bottom:8px;">${esc(ntxt('places'))}</div>`,
+          '<div id="nb-list"></div>'
+        ].join('\n');
+          
         let api;
         try { api = await loadHelper(); await api.ensureLeaflet(); }
         catch (e) { body.querySelector('#nb-list').innerHTML = `<div class="st-empty"><div>${esc(e.message)}</div></div>`; return; }
