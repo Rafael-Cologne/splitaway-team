@@ -35,12 +35,18 @@ const domButtons = new Map(['fx-open-btn', 'ae-fx-open-btn', 'fx-fab-btn', 'fx-f
 let onReady;
 const dom = {
   documentElement: {},
+  // поле-посредник для цифровой клавиатуры создаётся при запуске
+  body: { appendChild() {} },
+  createElement() { return { style: {}, setAttribute() {}, focus() {} }; },
   getElementById(id) { return domButtons.get(id); },
   addEventListener(type, listener) { if (type === 'DOMContentLoaded') onReady = listener; }
 };
 const bindingContext = {
   window: {}, document: dom, Intl, Number, BigInt,
   MutationObserver: class { observe() {} },
+  // калькулятор работает только в поездке с двумя валютами; кнопка показывается, если пользователь её включил
+  S: { trip: { id: 'T1', currency: 'EUR', secondaryCurrency: 'RSD' } },
+  localStorage: { getItem: k => k === 'sw_fx_fab_visible_T1' ? '1' : null, setItem() {} },
   getLang() { return 'ru'; }
 };
 vm.createContext(bindingContext);
@@ -54,5 +60,5 @@ assert.equal(domButtons.get('fx-fab-btn').style.display, 'flex');
 domButtons.get('fx-fab-toggle').checked = false;
 listeners.get('fx-fab-toggle:change')();
 assert.equal(domButtons.get('fx-fab-btn').style.display, 'none');
-assert.equal((fs.readFileSync('public/js/i18n.js', 'utf8').match(/settings_fx_fab:/g) || []).length, 7);
-console.log('PASS: FX conversion, five navigation items, optional calculator shortcut and seven languages');
+assert.equal((fs.readFileSync('public/js/i18n.js', 'utf8').match(/"?settings_fx_fab"?\s*:/g) || []).length, 10);
+console.log('PASS: FX conversion, five navigation items, optional calculator shortcut and ten languages');
