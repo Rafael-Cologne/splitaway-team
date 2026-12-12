@@ -272,6 +272,11 @@
   const nameFromFile = n => String(n || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   const isPdf = f => f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
   const isImg = f => f && /^image\//.test(f.type || '');
+  // Документы брони открываются только как PDF или картинка. Тип файла приходит от других участников
+  // (и из базы), поэтому HTML, SVG и прочее никогда не открываются страницей на адресе приложения — только скачиваются.
+  const SAFE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
+  const safeType = t => { const v = String(t || '').toLowerCase().split(';')[0].trim(); return SAFE_TYPES.includes(v) ? v : 'application/octet-stream'; };
+  const safeBlob = b => b.type === safeType(b.type) ? b : new Blob([b], { type: safeType(b.type) });
   let pdfP = null;
   const pdfLib = () => window.pdfjsLib ? Promise.resolve(window.pdfjsLib) : (pdfP || (pdfP = new Promise((ok, no) => {
     const sc = document.createElement('script'); sc.src = '/vendor/pdfjs/pdf.min.js';
@@ -773,7 +778,7 @@
       } else if (isPdf(f)) {
         try {
           const lib = await pdfLib();
-          const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+          const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }) /* CVE-2024-4367: шрифты PDF не выполняются как код */.promise;
           if (card._t !== token || !card.classList.contains('open')) return;
           view.innerHTML = '';
           const w = Math.max(240, view.clientWidth - 20), dpr = Math.min(2, window.devicePixelRatio || 1), n = Math.min(doc.numPages, 10);
@@ -799,12 +804,12 @@
         if (r && r.ok && r.data) {
           const bin = atob(r.data), u8 = new Uint8Array(bin.length);
           for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-          blob = new Blob([u8], { type: r.mime || f.type || 'application/octet-stream' });
+          blob = new Blob([u8], { type: safeType(r.mime || f.type) });
           DB.put(f.id, blob).catch(() => {}); SY.up.add(f.id); persistSync();
         }
       }
       if (!blob) throw new Error('нет файла');
-      return blob;
+      return safeBlob(blob);
     }
     async function download(files) {
       for (const f of files) {
@@ -816,7 +821,7 @@
       }
     }
     async function openFile(f) {
-      try { const url = URL.createObjectURL(await getFile(f)); window.open(url, '_blank') || download([f]); setTimeout(() => URL.revokeObjectURL(url), 120000); }
+      try { const blob = await getFile(f); if (blob.type === 'application/octet-stream') return download([f]); const url = URL.createObjectURL(blob); window.open(url, '_blank') || download([f]); setTimeout(() => URL.revokeObjectURL(url), 120000); }
       catch (_) { ctx.toast('Файл не найден на этом устройстве'); }
     }
 
