@@ -239,6 +239,120 @@
   const idb = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const tx = d.transaction('f', mode), st = tx.objectStore('f'); const q = fn(st); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); }); };
   const DOC_KINDS = [['passport', 'Паспорт'], ['insurance', 'Страховка'], ['visa', 'Виза'], ['id', 'Удостоверение / права'], ['other', 'Другое']];
 
+  // ---------- Офлайн-набор «Экстренно» для поездки ----------
+  // Как только у поездки есть место («Направление»), пока есть интернет, сохраняем на телефон:
+  // страну (→ экстренные номера из таблицы N), больницы, аптеки и полицию вокруг города
+  // (для страны без города — вокруг столицы) и посольства/консульства в этой стране.
+  // В поездке без сети «Экстренно» показывает сохранённое. Запросы содержат только название места
+  // и координаты города — без данных участников. Обновляется при смене места и раз в 14 дней.
+  const PACK_V = 1, PACK_TTL = 14 * 864e5;
+  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://z.overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+  const placeKeyOf = t => [t && t.dest || '', t && t.name || ''].join('|').toLowerCase();
+  const packKey = id => 'st_mod_' + ID + '_' + id + '_pack';
+  const readPack = id => { try { return JSON.parse(localStorage.getItem(packKey(id)) || 'null'); } catch (_) { return null; } };
+  const writePack = (id, p) => { try { localStorage.setItem(packKey(id), JSON.stringify(p)); } catch (_) {} };
+  const overpass = (q, ms) => Promise.any(OVERPASS.map(u => getJSON(u, ms || 20000,
+    { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'data=' + encodeURIComponent(q) })));
+  // объекты OpenStreetMap → строки «Помощь рядом» (расстояние — от точки from)
+  function osmItems(j, from) {
+    const l = uiLang();
+    return (j.elements || []).map(e => {
+      const t = e.tags || {}, la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon;
+      return la == null ? null : { kind: t.amenity, name: t['name:' + l] || t['name:ru'] || t.name || '', phone: t.phone || t['contact:phone'] || '',
+        em: t.emergency === 'yes', h24: /24\s*\/\s*7/.test(t.opening_hours || ''), lat: la, lon: lo, km: dist(from.lat, from.lon, la, lo) };
+    }).filter(Boolean);
+  }
+  function pickNear(items, n) {
+    const by = (k, c) => items.filter(i => i.kind === k)
+      .sort((a, b) => (k === 'hospital' ? b.em - a.em : k === 'pharmacy' ? b.h24 - a.h24 : 0) || a.km - b.km).slice(0, c);
+    return { hospital: by('hospital', n.hospital), pharmacy: by('pharmacy', n.pharmacy), police: by('police', n.police) };
+  }
+  // сохранённый список → расстояния от того, где человек сейчас (GPS работает и без интернета)
+  function nearFromPack(p, loc) {
+    if (!p || !p.near) return null;
+    const from = loc && loc.lat != null ? loc : p.place;
+    const re = list => (list || []).map(i => Object.assign({}, i, { km: dist(from.lat, from.lon, i.lat, i.lon) })).sort((a, b) => (b.em - a.em) || a.km - b.km);
+    return { hospital: re(p.near.hospital), pharmacy: re(p.near.pharmacy).slice(0, 4), police: re(p.near.police).slice(0, 3), saved: true };
+  }
+  async function geocodePlace(q) {
+    const j = await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=${uiLang()}&q=${encodeURIComponent(q)}`, 9000);
+    const r = j && j[0]; const a = r && r.address || {};
+    if (!r || !a.country_code) return null;
+    const country = r.addresstype === 'country' || r.type === 'country';
+    return { cc: a.country_code.toUpperCase(), lat: +r.lat, lon: +r.lon, country,
+      name: country ? (a.country || r.name) : (a.city || a.town || a.village || a.municipality || r.name || a.state || '') };
+  }
+  async function capitalOf(cc) {
+    const j = await overpass(`[out:json][timeout:15];area["ISO3166-1"="${cc}"][admin_level=2]->.a;node(area.a)["place"~"^(city|town)$"]["capital"~"^(yes|2)$"];out 1;`, 15000);
+    const e = (j.elements || [])[0]; if (!e) return null;
+    const t = e.tags || {};
+    return { lat: e.lat, lon: e.lon, name: t['name:' + uiLang()] || t['name:ru'] || t.name || '' };
+  }
+  async function nearAround(place) {
+    const { lat, lon } = place;
+    const j = await overpass(`[out:json][timeout:25];(nwr["amenity"="hospital"](around:15000,${lat},${lon});nwr["amenity"="pharmacy"](around:6000,${lat},${lon});nwr["amenity"="police"](around:8000,${lat},${lon}););out center 400;`, 25000);
+    return pickNear(osmItems(j, place), { hospital: 8, pharmacy: 8, police: 5 });
+  }
+  async function embassiesIn(cc) {
+    const sparql = `SELECT ?e ?eLabel ?home ?coord ?phone ?site ?addr ?cityLabel WHERE {
+      ?to wdt:P297 "${cc}". ?e wdt:P31/wdt:P279* wd:Q3917681; wdt:P137 ?from; wdt:P17 ?to. ?from wdt:P297 ?home.
+      OPTIONAL{?e wdt:P625 ?coord} OPTIONAL{?e wdt:P1329 ?phone} OPTIONAL{?e wdt:P856 ?site} OPTIONAL{?e wdt:P6375 ?addr} OPTIONAL{?e wdt:P131 ?city}
+      SERVICE wikibase:label { bd:serviceParam wikibase:language "${uiLang()},ru,en". } } LIMIT 600`;
+    const j = await getJSON('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparql), 25000, { headers: { Accept: 'application/sparql-results+json' } });
+    return embassyRows(j);
+  }
+  function embassyRows(j) {
+    const by = {};
+    (j.results.bindings || []).forEach(b => { const id = b.e.value; const o = by[id] || (by[id] = { name: b.eLabel.value, home: b.home.value, phone: '', site: '', addr: '', city: '' });
+      if (b.phone && !o.phone) o.phone = b.phone.value; if (b.site && !o.site) o.site = b.site.value; if (b.addr && !o.addr) o.addr = b.addr.value; if (b.cityLabel && !o.city) o.city = b.cityLabel.value;
+      if (b.coord && !o.lat) { const m = b.coord.value.match(/Point\(([-\d.]+) ([-\d.]+)\)/); if (m) { o.lon = +m[1]; o.lat = +m[2]; } } });
+    return Object.values(by).filter(o => !/^Q\d+$/.test(o.name));
+  }
+  // картинки экранов и флаг страны — в кэш, который переживает обновления приложения (см. sw.js)
+  async function warmAssets(cc) {
+    try {
+      const cache = await caches.open('st-offline-assets');
+      const urls = ['cross', 'embassy', 'hero', 'idcard', 'kit', 'passport', 'phone', 'shield', 'warning'].map(n => IMG + n + '.webp');
+      await Promise.all(urls.map(u => cache.match(u).then(hit => hit || cache.add(u)).catch(() => {})));
+      for (const w of ['w40', 'w80']) {
+        const u = `https://flagcdn.com/${w}/${cc.toLowerCase()}.png`;
+        if (!(await cache.match(u))) { const r = await fetch(u, { mode: 'no-cors' }).catch(() => null); if (r) await cache.put(u, r).catch(() => {}); }
+      }
+    } catch (_) {}
+  }
+  const inflight = {};
+  // Сохранить набор для поездки. Ничего не делает без сети или если набор свежий.
+  function prefetchPack(trip, opts) {
+    if (!trip || !trip.id || !(trip.dest || trip.name) || navigator.onLine === false) return Promise.resolve(null);
+    const q = placeKeyOf(trip), old = readPack(trip.id), same = old && old.v === PACK_V && old.q === q;
+    if (same && !(opts && opts.force) && old.near && old.emb && Date.now() - old.savedAt < PACK_TTL) return Promise.resolve(old);
+    if (inflight[trip.id]) return inflight[trip.id];
+    return (inflight[trip.id] = (async () => {
+      const p = same ? Object.assign({}, old) : { v: PACK_V, q };
+      if (!p.cc || !p.place) {
+        let g = null;
+        for (const s of [trip.dest, trip.name].filter(Boolean)) { g = await geocodePlace(s).catch(() => null); if (g) break; }
+        if (!g) return old && old.q === q ? old : null;
+        p.cc = g.cc; p.place = { name: g.name, lat: g.lat, lon: g.lon, country: g.country };
+        if (g.country) { const c = await capitalOf(g.cc).catch(() => null); if (c) p.place = { name: c.name, lat: c.lat, lon: c.lon, country: true, capital: true }; }
+        // страна поездки для экрана номеров (тот же ключ, что и у определения страны внутри модуля)
+        try { localStorage.setItem('st_mod_' + ID + '_' + trip.id + '_ccTrip', JSON.stringify({ q, cc: p.cc })); } catch (_) {}
+      }
+      const [near, emb] = await Promise.all([
+        (p.near && same) ? p.near : nearAround(p.place).catch(() => null),
+        (p.emb && same) ? p.emb : embassiesIn(p.cc).catch(() => null)
+      ]);
+      if (near) p.near = near; if (emb) p.emb = emb;
+      p.savedAt = Date.now();
+      writePack(trip.id, p);
+      warmAssets(p.cc);
+      return p;
+    })().finally(() => { delete inflight[trip.id]; }));
+  }
+  window.STEmergency = { prefetch: prefetchPack, pack: id => readPack(id) };
+  // сеть вернулась — досохраняем набор текущей поездки
+  window.addEventListener('online', () => { try { if (typeof S !== 'undefined' && S.trip) prefetchPack(S.trip); } catch (_) {} });
+
   STHub.registerService(ID, ctx => {
     const trip = ctx.trip || {};
     // Страна: выбранная вручную → страна места поездки (по «Направлению»/названию) → страна по GPS.
@@ -246,6 +360,8 @@
     const placeKey = [trip.dest || '', trip.name || ''].join('|').toLowerCase();
     const savedTrip = ctx.store.get('ccTrip', null);
     const S = { cc: ctx.store.get('cc', null), ccTrip: savedTrip && savedTrip.q === placeKey ? savedTrip.cc : null, ccGps: null, loc: null, locErr: '', near: null, emb: null, tab: 'data' };
+    const pack = () => { const p = trip.id ? readPack(trip.id) : null; return p && p.q === placeKey ? p : null; };
+    if (!S.ccTrip && pack() && pack().cc) S.ccTrip = pack().cc;
     const ccNow = () => (S.cc || S.ccTrip || S.ccGps || '').toUpperCase();
     const ccSource = () => S.cc ? 'выбрано вручную' : S.ccTrip ? 'по месту поездки' : S.ccGps ? 'по GPS' : '';
     const nums = () => N[ccNow()] || null;
@@ -256,7 +372,7 @@
     // один общий поиск страны поездки; каждый открытый экран перерисуется, когда страна найдётся
     let detectP = null;
     function detectCountry(after) {
-      if (S.ccTrip) return;
+      if (S.ccTrip || navigator.onLine === false) return;
       if (!detectP) detectP = (async () => {
         for (const q of [trip.dest, trip.name].filter(Boolean)) {
           try {
@@ -299,22 +415,20 @@
     }
     async function nearby(screen) {
       if (!S.loc || S.loc.lat == null) return;
+      const saved = () => nearFromPack(pack(), S.loc);
+      if (navigator.onLine === false && saved()) { S.near = saved(); screen.refresh(); return; }
       S.near = { busy: true }; screen.refresh();
       const { lat, lon } = S.loc;
       const q = `[out:json][timeout:15];(nwr["amenity"="hospital"](around:5000,${lat},${lon});nwr["amenity"="pharmacy"](around:2000,${lat},${lon});nwr["amenity"="police"](around:4000,${lat},${lon}););out center 80;`;
-      const opts = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'data=' + encodeURIComponent(q) };
-      try {
-        const j = await Promise.any(['https://overpass-api.de/api/interpreter', 'https://z.overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'].map(u => getJSON(u, 12000, opts)));
-        const items = (j.elements || []).map(e => { const t = e.tags || {}, la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon;
-          return la == null ? null : { kind: t.amenity, name: t['name:ru'] || t.name || '', phone: t.phone || t['contact:phone'] || '', em: t.emergency === 'yes', lat: la, lon: lo, km: dist(lat, lon, la, lo) }; }).filter(Boolean);
-        const pick = (k, n) => items.filter(i => i.kind === k).sort((a, b) => (k === 'hospital' ? (b.em - a.em) : 0) || a.km - b.km).slice(0, n);
-        S.near = { hospital: pick('hospital', 3), pharmacy: pick('pharmacy', 2), police: pick('police', 2) };
-      } catch (_) { S.near = { err: true }; }
+      try { S.near = pickNear(osmItems(await overpass(q, 12000), S.loc), { hospital: 3, pharmacy: 2, police: 2 }); }
+      catch (_) { S.near = saved() || { err: true }; }
       screen.refresh();
     }
     async function embassies(screen) {
       const cc = ccNow(), list = citizenships().filter(h => h !== cc);
       if (!cc || !list.length) { S.emb = { list: [] }; return; }
+      const pk = pack(), saved = () => pk && pk.emb && pk.cc === cc ? { list: pk.emb.filter(o => list.includes(o.home)), homes: list, saved: true } : null;
+      if (navigator.onLine === false && saved()) { S.emb = saved(); screen.refresh(); return; }
       S.emb = { busy: true }; screen.refresh();
       const sparql = `SELECT ?e ?eLabel ?home ?coord ?phone ?site ?addr ?cityLabel WHERE {
         VALUES ?home { ${list.map(h => '"' + h + '"').join(' ')} } ?from wdt:P297 ?home. ?to wdt:P297 "${cc}".
@@ -323,12 +437,8 @@
         SERVICE wikibase:label { bd:serviceParam wikibase:language "ru,en". } } LIMIT 20`;
       try {
         const j = await getJSON('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparql), 15000, { headers: { Accept: 'application/sparql-results+json' } });
-        const by = {};
-        (j.results.bindings || []).forEach(b => { const id = b.e.value; const o = by[id] || (by[id] = { name: b.eLabel.value, home: b.home.value, phone: '', site: '', addr: '', city: '' });
-          if (b.phone && !o.phone) o.phone = b.phone.value; if (b.site && !o.site) o.site = b.site.value; if (b.addr && !o.addr) o.addr = b.addr.value; if (b.cityLabel && !o.city) o.city = b.cityLabel.value;
-          if (b.coord && !o.lat) { const m = b.coord.value.match(/Point\(([-\d.]+) ([-\d.]+)\)/); if (m) { o.lon = +m[1]; o.lat = +m[2]; } } });
-        S.emb = { list: Object.values(by).filter(o => !/^Q\d+$/.test(o.name)), homes: list };
-      } catch (_) { S.emb = { err: true, homes: list }; }
+        S.emb = { list: embassyRows(j), homes: list };
+      } catch (_) { S.emb = saved() || { err: true, homes: list }; }
       screen.refresh();
     }
     // Разговорные названия стран для поиска («Америка» → США и т. п.)
@@ -419,12 +529,15 @@
             <a class="em-sos" href="${tel(mainNum())}" aria-label="${esc(ui('Экстренный вызов'))} ${esc(mainNum())}"><span class="l1"><i data-lucide="phone"></i>SOS</span><span class="l2">${esc(ui('Экстренный вызов'))} · ${esc(mainNum())}</span></a>
             <div class="em-grid">${tiles.map(([k, img, l]) => `<button class="em-tile" type="button" data-go="${k}"><img src="${IMG}${img}.webp" alt=""><b>${l}</b></button>`).join('')}</div>
             <button class="em-me" type="button" data-go="me"><img src="${IMG}idcard.webp" alt=""><span><b>Моя информация</b><small>${me.name ? esc(me.name) + ' · ' : ''}${esc(ui('Паспорт, страховка, контакты'))}</small></span><i data-lucide="chevron-right"></i></button>
+            ${pack() && pack().near ? `<div class="em-note em-saved"><i data-lucide="circle-check" style="width:14px;height:14px;vertical-align:-2px;color:#1baf7a"></i> <span>Сохранено для работы без интернета</span><span>: ${esc(pack().place.name || regionName(pack().cc))}</span></div>`
+              : !trip.dest ? '<div class="em-note">Укажите город или страну поездки в её настройках — тогда номера, больницы, аптеки и посольства сохранятся для работы без интернета.</div>' : ''}
             ${!n && ccNow() ? `<div class="em-note">Для страны «${esc(regionName(ccNow()))}» номеров в приложении нет — SOS набирает 112, он работает с мобильного в большинстве стран.</div>` : ''}`;
           icons(body);
           body.querySelector('[data-a="back"]').addEventListener('click', () => ctx.close());
           body.querySelector('[data-a="set"]').addEventListener('click', () => settings(screen));
           body.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => ({ numbers, near, embassy, insurance, lost, report, me: myInfo })[b.dataset.go]()));
           detectCountry(() => screen.refresh());
+          if (!(pack() && pack().near && pack().emb)) prefetchPack(trip).then(p => { if (p && p.near) { if (!S.ccTrip) S.ccTrip = p.cc; screen.refresh(); } });
         }
       });
     }
@@ -472,16 +585,19 @@
         title: 'Ближайшие больницы', onBack: home,
         render(body, screen) {
           screen.near = true;
-          const l = S.loc, nr = S.near;
-          const row = (i, ic, col, label) => `<div class="em-pl"><i data-lucide="${ic}" style="color:${col}"></i><span>${esc(i.name || label)}<small>${esc(label)} · ${kmTxt(i.km)}${i.em ? ' · приёмное отделение' : ''}</small></span>
+          const l = S.loc, nr = S.near, pk = pack();
+          const here = l && l.lat != null;
+          const shown = nr && nr.hospital ? nr : (!here || (nr && nr.err)) && pk && pk.near ? nearFromPack(pk, here ? l : null) : null;
+          const row = (i, ic, col, label) => `<div class="em-pl"><i data-lucide="${ic}" style="color:${col}"></i><span>${esc(i.name || label)}<small>${esc(label)} · ${kmTxt(i.km)}${i.em ? ' · приёмное отделение' : ''}${i.h24 ? ' · 24/7' : ''}</small></span>
             ${i.phone ? `<a href="${tel(i.phone.split(';')[0])}" aria-label="Позвонить"><i data-lucide="phone"></i></a>` : ''}<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lon}&travelmode=walking" target="_blank" rel="noopener" aria-label="Маршрут"><i data-lucide="navigation"></i></a></div>`;
           const mapQ = q => l && l.lat != null ? `https://www.google.com/maps/search/${encodeURIComponent(q)}/@${l.lat},${l.lon},15z` : `https://www.google.com/maps/search/${encodeURIComponent(q)}`;
           body.innerHTML = `${locCard(screen, false)}
             <div class="em-card">
-              ${!l || l.lat == null ? '<div class="st-muted">Нажмите «Где я» — покажу ближайшие больницы, аптеки и полицию.</div>'
+              ${shown ? ([...shown.hospital.map(i => row(i, 'hospital', '#e5262c', 'Больница')), ...shown.pharmacy.map(i => row(i, 'pill', '#1baf7a', 'Аптека')), ...shown.police.map(i => row(i, 'shield', '#2a78d6', 'Полиция'))].join('') || '<div class="st-muted">Поблизости ничего не нашлось — откройте поиск на карте:</div>')
+                : !l || l.lat == null ? '<div class="st-muted">Нажмите «Где я» — покажу ближайшие больницы, аптеки и полицию.</div>'
                 : nr && nr.busy ? '<div class="st-muted">Ищу рядом…</div>'
-                : nr && nr.err ? '<div class="st-muted">Сервис карт не ответил. Откройте поиск на карте:</div>'
-                : nr ? ([...nr.hospital.map(i => row(i, 'hospital', '#e5262c', 'Больница')), ...nr.pharmacy.map(i => row(i, 'pill', '#1baf7a', 'Аптека')), ...nr.police.map(i => row(i, 'shield', '#2a78d6', 'Полиция'))].join('') || '<div class="st-muted">Поблизости ничего не нашлось — откройте поиск на карте:</div>') : ''}
+                : nr && nr.err ? '<div class="st-muted">Сервис карт не ответил. Откройте поиск на карте:</div>' : ''}
+              ${shown && shown.saved ? `<div class="em-note"><b>Сохранено для работы без интернета</b><span> · ${esc(pk.place.name || '')} · ${esc(new Date(pk.savedAt).toLocaleDateString(window.STModuleUI?.locale() || 'ru-RU'))}</span>${!l || l.lat == null ? '<br><span>Расстояние — от центра города</span>' : ''}</div>` : ''}
               <div class="em-maps"><a href="${esc(mapQ('hospital'))}" target="_blank" rel="noopener"><i data-lucide="hospital"></i>Больницы</a><a href="${esc(mapQ('pharmacy'))}" target="_blank" rel="noopener"><i data-lucide="pill"></i>Аптеки</a><a href="${esc(mapQ('police'))}" target="_blank" rel="noopener"><i data-lucide="shield"></i>Полиция</a></div>
             </div>
             <a class="em-num" href="${tel((nums() || {}).a || mainNum())}"><span class="em-ic" style="background:rgba(229,38,44,.1);color:#e5262c"><i data-lucide="ambulance"></i></span><span><b>${esc((nums() || {}).a || mainNum())}</b><small>Вызвать скорую помощь</small></span><span class="em-call"><i data-lucide="phone"></i></span></a>`;
@@ -510,6 +626,7 @@
                 : e ? '<div class="st-muted">В открытых данных не нашлось.</div>' : ''}
               ${homes.length && e && !e.busy ? `<div class="em-btns">${homes.map(h => `<a class="st-btn st-btn-g" href="https://www.google.com/search?q=${encodeURIComponent('посольство ' + regionName(h) + ' в ' + regionName(cc))}" target="_blank" rel="noopener"><i data-lucide="search"></i>${esc(regionName(h))}: искать в интернете</a>`).join('')}</div>` : ''}
             </div>
+            ${e && e.saved ? '<div class="em-note"><b>Сохранено для работы без интернета</b></div>' : ''}
             <div class="em-note">Посольство поможет при потере паспорта (временный документ на возвращение), аресте, тяжёлой болезни или если нужна связь с родными.</div>`;
           icons(body);
           body.querySelector('[data-a="cit"]').addEventListener('click', () => countrySheet(l => { const m = meGet(); m.citizen = l; meSet(m); S.emb = null; screen.refresh(); }, true));

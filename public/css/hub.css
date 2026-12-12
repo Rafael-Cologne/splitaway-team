@@ -310,3 +310,6 @@ html body .cal-types{flex-wrap:wrap;overflow:visible;margin:0;padding:2px 0 4px}
 html body .cal-types .cal-type{flex:0 0 calc((100% - 32px) / 5);min-width:0}
 html body .fx-chips,html body .tl-chips,html body .tr-when,html body .wx-chips{flex-wrap:wrap;overflow:visible}
 html body .wx-chips{margin:-2px 0;padding:2px 0 4px}
+
+/* подсказка под «Направлением» (данные «Экстренно» без интернета) */
+.dest-hint{font-size:0.74rem;line-height:1.35;color:var(--t3,#8a8aa0);margin-top:5px}
