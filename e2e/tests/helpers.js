@@ -7,6 +7,17 @@ async function openApp(page) {
   });
   // Курс валют — внешний сервис: в тестах отвечаем «нет курса», курс вводится вручную (детерминированно).
   await page.route(/frankfurter|\/api\/fx\/rate|functions\/fx-rate/, r => r.fulfill({ status: 503, body: '{"error":"rate_unavailable"}', contentType: 'application/json' }));
+  // LOCAL_BUILD=папка: подменить файлы приложения на собранные локально (проверка ветки до деплоя)
+  if (process.env.LOCAL_BUILD) {
+    const fs = require('fs'), path = require('path');
+    await page.route(u => u.origin === new URL(page.url() === 'about:blank' ? process.env.BASE_URL || 'https://deploy-preview-128--useaway-team.netlify.app' : page.url()).origin, async route => {
+      const u = new URL(route.request().url());
+      const rel = u.pathname === '/' ? 'index.html' : u.pathname.replace(/^\//, '');
+      const f = path.join(process.env.LOCAL_BUILD, rel);
+      if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ path: f, contentType: /\.html$/.test(f) ? 'text/html' : /\.css$/.test(f) ? 'text/css' : 'application/javascript' });
+      return route.fallback();
+    });
+  }
   await page.goto('/');
   await page.getByRole('button', { name: /Русский/ }).click();
   await page.getByRole('button', { name: 'Далее' }).click();

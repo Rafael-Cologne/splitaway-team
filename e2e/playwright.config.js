@@ -13,6 +13,7 @@ module.exports = defineConfig({
     baseURL: process.env.BASE_URL || 'https://deploy-preview-128--useaway-team.netlify.app',
     ...devices['Pixel 7'],
     locale: 'ru-RU',
+    serviceWorkers: 'block', // без service worker: каждый запуск получает свежие файлы
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
