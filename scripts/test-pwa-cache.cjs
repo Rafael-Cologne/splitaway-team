@@ -17,7 +17,8 @@ const context={
 };
 vm.createContext(context);
 vm.runInContext(source,context);
-assert.match(source,/const SW_VERSION = '\d+\.\d+';/);
+// версию ставит scripts/stamp-cache-version.cjs при публикации: 1.0.25-<коммит> (или -team локально)
+assert.match(source,/const SW_VERSION = '\d+\.\d+\.\d+-[0-9A-Za-z-]+';/);
 const request={url:'https://splitaway.netlify.app/',method:'GET',mode:'navigate',headers:new Headers({accept:'text/html'})};
 const run=request=>{
   let result;

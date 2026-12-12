@@ -12,13 +12,13 @@ class Element{
 }
 const payload='<img src=x onerror=alert(1)>';
 const snapshot={recordedAt:'2026-10-01T12:00:00Z',recordedBy:'A',fromLabel:'A',toLabel:'B',paymentCents:2500,debtBeforeCents:10000,debtAfterCents:7500};
-const context={document:{createElement:tag=>new Element(tag)},fm:n=>Number(n).toFixed(2),fdate:String,shareForExp:()=>50,isTripAdmin:()=>false,
+const context={document:{createElement:tag=>new Element(tag)},groupOf:()=>null,fm:n=>Number(n).toFixed(2),fdate:String,shareForExp:()=>50,isTripAdmin:()=>false,
  S:{expenses:[{name:payload,date:'2026-09-29',paidBy:'B',amount:100,participants:['A','B']}],treasury:{contributions:[{member:'A',date:'2026-09-28',amount:10}]},settledDebts:[
  {id:'1',groupSettleId:'g',from:'A',to:'B',amount:30,paymentSnapshot:snapshot},
  {id:'2',groupSettleId:'g',from:'B',to:'A',amount:5,paymentSnapshot:snapshot},
  {id:'old',from:'C',to:'D',date:'2026-09-30',amount:8}
  ]}};
-context.localStorage={getItem:()=>null};
+context.localStorage={getItem:k=>k==='sw_lang'?'ru':null};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('public/js/i18n.js','utf8'),context);
 vm.runInContext(fs.readFileSync('public/js/archive-i18n.js','utf8'),context);

@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "live-server public --port=3000 --open=/index.html",
     "start": "node server.js",
+    "test": "node scripts/run-tests.cjs",
     "build": "npm run copy-deploy",
     "copy-deploy": "node scripts/copy-deploy.cjs",
     "cap:sync": "npx cap sync android",
