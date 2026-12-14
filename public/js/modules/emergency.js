@@ -251,8 +251,11 @@
   const packKey = id => 'st_mod_' + ID + '_' + id + '_pack';
   const readPack = id => { try { return JSON.parse(localStorage.getItem(packKey(id)) || 'null'); } catch (_) { return null; } };
   const writePack = (id, p) => { try { localStorage.setItem(packKey(id), JSON.stringify(p)); } catch (_) {} };
+  // Ответ считается успешным, только если в нём есть список elements: сервер может ответить 200
+  // с {"error": "...banned..."} или HTML-ошибкой — тогда пробуем следующий сервер, а не сохраняем пустой список.
   const overpass = (q, ms) => Promise.any(OVERPASS.map(u => getJSON(u, ms || 20000,
-    { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'data=' + encodeURIComponent(q) })));
+    { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'data=' + encodeURIComponent(q) })
+    .then(j => { if (!j || !Array.isArray(j.elements)) throw new Error('overpass_bad_response'); return j; })));
   // объекты OpenStreetMap → строки «Помощь рядом» (расстояние — от точки from)
   function osmItems(j, from) {
     const l = uiLang();
