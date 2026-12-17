@@ -1,6 +1,8 @@
 // Useaway i18n — 10 languages
 const TRANSLATIONS = {
   "ru": {
+    "dest_emergency_hint": "Укажите город или страну — «Экстренно» заранее сохранит номера, больницы, аптеки и посольства и покажет их даже без интернета.",
+    "toast_dest_emergency": "Совет: добавьте город или страну в настройках поездки, чтобы данные в «Экстренно» отображались верно.",
     "mo_choose_payer": "Выберите, кто оплатил заказ",
     "mo_item_title_ph": "Название позиции",
     "mo_item_amount_ph": "Сумма",
@@ -593,6 +595,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Изменение участников пересчитает индивидуальные доли пропорционально"
   },
   "en": {
+    "dest_emergency_hint": "Add a city or country — “Emergency” will save numbers, hospitals, pharmacies and embassies in advance and show them even offline.",
+    "toast_dest_emergency": "Tip: add a city or country in the trip settings so that “Emergency” shows the right information.",
     "mo_choose_payer": "Choose who paid for the order",
     "mo_item_title_ph": "Item name",
     "mo_item_amount_ph": "Amount",
@@ -1185,6 +1189,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Changing participants will recalculate individual shares proportionally"
   },
   "de": {
+    "dest_emergency_hint": "Geben Sie eine Stadt oder ein Land an – „Notfall“ speichert Notrufnummern, Krankenhäuser, Apotheken und Botschaften vorab und zeigt sie auch ohne Internet.",
+    "toast_dest_emergency": "Tipp: Fügen Sie in den Reiseeinstellungen eine Stadt oder ein Land hinzu, damit „Notfall“ die richtigen Daten zeigt.",
     "mo_choose_payer": "Wähle, wer die Bestellung bezahlt hat",
     "mo_item_title_ph": "Artikelname",
     "mo_item_amount_ph": "Betrag",
@@ -1777,6 +1783,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Wenn du die Beteiligten änderst, werden ihre Anteile proportional neu berechnet"
   },
   "es": {
+    "dest_emergency_hint": "Indica una ciudad o un país: «Emergencia» guardará de antemano números, hospitales, farmacias y embajadas y los mostrará incluso sin internet.",
+    "toast_dest_emergency": "Consejo: añade una ciudad o un país en los ajustes del viaje para que «Emergencia» muestre los datos correctos.",
     "mo_choose_payer": "Elige quién pagó el pedido",
     "mo_item_title_ph": "Nombre del artículo",
     "mo_item_amount_ph": "Importe",
@@ -2369,6 +2377,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Si cambias los participantes, sus partes se recalcularán proporcionalmente"
   },
   "fr": {
+    "dest_emergency_hint": "Indiquez une ville ou un pays : « Urgence » enregistrera à l’avance numéros, hôpitaux, pharmacies et ambassades et les affichera même hors ligne.",
+    "toast_dest_emergency": "Conseil : ajoutez une ville ou un pays dans les paramètres du voyage pour que « Urgence » affiche les bonnes informations.",
     "mo_choose_payer": "Choisissez qui a payé la commande",
     "mo_item_title_ph": "Nom de l’article",
     "mo_item_amount_ph": "Montant",
@@ -2961,6 +2971,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Modifier les participants recalculera leurs parts proportionnellement"
   },
   "pt": {
+    "dest_emergency_hint": "Indique uma cidade ou um país: «Emergência» guardará antecipadamente números, hospitais, farmácias e embaixadas e mostrá-los-á mesmo sem internet.",
+    "toast_dest_emergency": "Dica: adicione uma cidade ou um país nas definições da viagem para que «Emergência» mostre os dados certos.",
     "mo_choose_payer": "Escolha quem pagou o pedido",
     "mo_item_title_ph": "Nome do item",
     "mo_item_amount_ph": "Valor",
@@ -3553,6 +3565,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Alterar os participantes recalculará as respetivas partes proporcionalmente"
   },
   "it": {
+    "dest_emergency_hint": "Indica una città o un paese: «Emergenza» salverà in anticipo numeri, ospedali, farmacie e ambasciate e li mostrerà anche offline.",
+    "toast_dest_emergency": "Suggerimento: aggiungi una città o un paese nelle impostazioni del viaggio perché «Emergenza» mostri i dati corretti.",
     "mo_choose_payer": "Scegli chi ha pagato l’ordine",
     "mo_item_title_ph": "Nome dell’articolo",
     "mo_item_amount_ph": "Importo",
@@ -4145,6 +4159,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Modificare i partecipanti ricalcolerà proporzionalmente le quote individuali"
   },
   "pl": {
+    "dest_emergency_hint": "Podaj miasto lub kraj — „Pomoc” zapisze z wyprzedzeniem numery, szpitale, apteki i ambasady i pokaże je nawet bez internetu.",
+    "toast_dest_emergency": "Wskazówka: dodaj miasto lub kraj w ustawieniach podróży, aby „Pomoc” pokazywała właściwe dane.",
     "mo_choose_payer": "Wybierz, kto zapłacił za zamówienie",
     "mo_item_title_ph": "Nazwa pozycji",
     "mo_item_amount_ph": "Kwota",
@@ -4737,6 +4753,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Zmiana uczestników spowoduje proporcjonalne przeliczenie ich udziałów"
   },
   "el": {
+    "dest_emergency_hint": "Προσθέστε πόλη ή χώρα — η «Έκτακτη ανάγκη» θα αποθηκεύσει εκ των προτέρων αριθμούς, νοσοκομεία, φαρμακεία και πρεσβείες και θα τα δείχνει ακόμη και χωρίς internet.",
+    "toast_dest_emergency": "Συμβουλή: προσθέστε πόλη ή χώρα στις ρυθμίσεις του ταξιδιού, ώστε η «Έκτακτη ανάγκη» να δείχνει τα σωστά στοιχεία.",
     "mo_choose_payer": "Επιλέξτε ποιος πλήρωσε την παραγγελία",
     "mo_item_title_ph": "Όνομα είδους",
     "mo_item_amount_ph": "Ποσό",
@@ -5329,6 +5347,8 @@ const TRANSLATIONS = {
     "extra_edit_splits_warning": "Η αλλαγή συμμετεχόντων θα υπολογίσει ξανά αναλογικά τα μερίδιά τους"
   },
   "tr": {
+    "dest_emergency_hint": "Bir şehir veya ülke girin — “Acil durum” numaraları, hastaneleri, eczaneleri ve büyükelçilikleri önceden kaydeder ve internet olmadan da gösterir.",
+    "toast_dest_emergency": "İpucu: “Acil durum” doğru bilgileri göstersin diye gezi ayarlarına bir şehir veya ülke ekleyin.",
     "mo_choose_payer": "Siparişi kimin ödediğini seçin",
     "mo_item_title_ph": "Kalem adı",
     "mo_item_amount_ph": "Tutar",

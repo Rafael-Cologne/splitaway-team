@@ -548,7 +548,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
     <div id="ob-create" style="display:none;flex-direction:column;gap:13px">
       <div style="display:flex;align-items:center;gap:9px"><button class="btn btn-g btn-sm btn-ic" onclick="returnToFirstRunSetup()"><i data-lucide="arrow-left" style="width:15px;height:15px"></i></button><div style="font-size:1.05rem;font-weight:700" data-i18n="btn_back">Назад</div></div>
       <div class="iw"><label class="il" data-i18n="label_trip_name">Название поездки</label><input class="inp" id="ct-name"></div>
-      <div class="iw"><label class="il" data-i18n="label_destination">Направление</label><input class="inp" id="ct-dest" data-i18n-attr="placeholder" data-i18n="placeholder_destination" placeholder="Город, страна" oninput="suggestTripCurrency()"></div>
+      <div class="iw"><label class="il" data-i18n="label_destination">Направление</label><input class="inp" id="ct-dest" data-i18n-attr="placeholder" data-i18n="placeholder_destination" placeholder="Город, страна" oninput="suggestTripCurrency();destHint(this)"><div class="dest-hint" id="ct-dest-hint" data-i18n="dest_emergency_hint">Укажите город или страну — «Экстренно» заранее сохранит номера, больницы, аптеки и посольства и покажет их даже без интернета.</div></div>
       <div class="iw"><label class="il" data-i18n="label_trip_dates_optional">Даты поездки (необязательно)</label><div style="display:flex;gap:8px"><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_start">Начало</span><input class="inp" id="ct-start" type="date"></label><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_end">Конец</span><input class="inp" id="ct-end" type="date"></label></div></div>
       <div class="iw"><label class="il" for="ct-currency" data-i18n="primary_currency_label">Основная валюта</label><select class="inp" id="ct-currency" style="width:100%" required onchange="this.dataset.currencyManual='1'"></select></div>
       <div class="iw"><label class="il" for="ct-secondary-currency" data-i18n="secondary_currency_label">Дополнительная валюта (необязательно)</label><select class="inp" id="ct-secondary-currency" style="width:100%"></select></div>
@@ -728,7 +728,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
         <div class="sec-hd"><span class="sec-ttl" data-i18n="section_trip">Поездка</span></div>
         <div class="card" style="display:flex;flex-direction:column;gap:13px" id="set-trip-form">
           <div class="iw"><label class="il" data-i18n="label_trip_name_field">Название</label><input class="inp" id="set-name"></div>
-          <div class="iw"><label class="il" data-i18n="label_destination_field">Направление</label><input class="inp" id="set-dest"></div>
+          <div class="iw"><label class="il" data-i18n="label_destination_field">Направление</label><input class="inp" id="set-dest" oninput="destHint(this)"><div class="dest-hint" id="set-dest-hint" data-i18n="dest_emergency_hint">Укажите город или страну — «Экстренно» заранее сохранит номера, больницы, аптеки и посольства и покажет их даже без интернета.</div></div>
           <div class="iw"><label class="il" data-i18n="label_trip_dates">Даты поездки</label><div style="display:flex;gap:8px"><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_start">Начало</span><input class="inp" id="set-start" type="date"></label><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_end">Конец</span><input class="inp" id="set-end" type="date"></label></div></div>
           <button class="btn btn-p btn-fw btn-sm" onclick="saveTripSettings()"><i data-lucide="save" style="width:13px;height:13px"></i> <span data-i18n="btn_save">Сохранить</span></button>
         </div>
@@ -1969,6 +1969,8 @@ function renderCTMembers(){
     </div>`).join('')
 }
 
+// Подсказка под «Направлением»: видна, пока место не указано (от него зависят данные «Экстренно» без интернета)
+function destHint(el){const h=el&&document.getElementById(el.id+'-hint');if(h)h.style.display=el.value.trim()?'none':'';}
 async function createTrip(){
   const name=document.getElementById('ct-name').value.trim();
   const dest=document.getElementById('ct-dest').value.trim();
@@ -1979,6 +1981,7 @@ async function createTrip(){
   const cash=parseFloat(document.getElementById('ct-cash').value)||0;
   const startDate=document.getElementById('ct-start')?.value||'',endDate=document.getElementById('ct-end')?.value||'';
   if(!name||!admin){toast(t('toast_enter_name_and_trip'));return}
+  const noPlaceTip=!dest; // поездку создаём, но советуем указать место — иначе «Экстренно» не знает страну
   {const de=tripDatesError(startDate,endDate);if(de){toast(t(de));document.getElementById(startDate?'ct-end':'ct-start')?.focus();return}}
   if(!CURRENCIES.some(item=>item.code===currency)){
     toast(t('currency_choose'));
@@ -2054,6 +2057,7 @@ async function createTrip(){
   }
 
   save();launch();
+  if(noPlaceTip)setTimeout(()=>toast(t('toast_dest_emergency')),600);
 }
 
 async function renderPickList(){
@@ -2411,6 +2415,7 @@ function launch(){
   renderAll();initializeIcons();
   window.SplitawayFx?.syncVisibility?.();
   window.STHub?.refreshTripBg?.(); // заставка «Расходов» по месту поездки и сразу после создания поездки
+  window.STEmergency?.prefetch?.(S.trip); // «Экстренно»: номера, больницы, аптеки, посольства — на телефон, пока есть сеть
   if(typeof USE_SUPABASE!=='undefined'&&USE_SUPABASE&&!isDemoTrip(S.trip?.id)) startRealtime();
 }
 function renderAll(){
@@ -5061,6 +5066,7 @@ function renderSettings(){
   if(leaveBtn)leaveBtn.style.display='';
   document.getElementById('set-name').value=S.trip?.name||'';
   document.getElementById('set-dest').value=S.trip?.dest||'';
+  destHint(document.getElementById('set-dest'));
   {const a=document.getElementById('set-start'),b=document.getElementById('set-end');if(a&&b){a.value=S.trip?.startDate||'';b.value=S.trip?.endDate||'';a.disabled=b.disabled=!isTripAdmin();}}
   // Theme button state
   const isLight=document.documentElement.getAttribute('data-theme')==='light';
@@ -5636,6 +5642,7 @@ async function saveTripSettings(){
   setTripSub();
   save();toast(t('toast_trip_updated'));
   window.STHub?.refreshTripBg?.(); // новое место → новая заставка (фото города или флаг страны)
+  window.STEmergency?.prefetch?.(S.trip); // новое место → новый набор «Экстренно» для работы без интернета
 }
 
 // =======================================================
