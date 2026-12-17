@@ -1,2 +1,4 @@
 /api/anthropic  /.netlify/functions/anthropic-proxy  200
+/api/fx/rate            /.netlify/functions/fx-rate            200
+/api/receipts/analyze   /.netlify/functions/receipts-analyze   200
 /*              /index.html                            200
