@@ -32,6 +32,7 @@
     "@capacitor/app": "^6.0.0",
     "@capacitor/cli": "^6.0.0",
     "@capacitor/core": "^6.0.0",
+    "@playwright/test": "^1.66.0",
     "live-server": "^1.2.2"
   },
   "keywords": [

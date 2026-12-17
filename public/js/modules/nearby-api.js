@@ -240,27 +240,30 @@
     return out;
   }
 
-  async function nominatimPlaces(lat, lon, type, radius) {
+    async function nominatimPlaces(lat, lon, type, radius) {
     const kinds = type === 'all' ? ['cafe', 'shop', 'fuel', 'ev', 'parking'] : [type];
     const out = [], failedKinds = [];
-    let reqCount = 0;
+    let reqCount = 0, okCount = 0;
     for (const k of kinds) {
       const qs = NOMINATIM_Q[k] || [];
-      let kindOk = false;
+      let anyFailed = false;
       for (const q of qs) {
         try {
           if (radius > 500 && kinds.length === 1) {
             out.push(...await nominatimQueryBox(lat, lon, q, 500, reqCount++ > 0));
           }
           out.push(...await nominatimQueryBox(lat, lon, q, radius, reqCount++ > 0));
-          kindOk = true;
-        } catch (_) {}
+          okCount++;
+        } catch (_) { anyFailed = true; }
       }
-      if (!kindOk) failedKinds.push(k);
+      if (anyFailed) failedKinds.push(k);
     }
-    if (failedKinds.length === kinds.length) throw new Error('nominatim');
+    if (!okCount) throw new Error('nominatim');
     return { items: out, failedKinds };
   }
+  
+
+
 
   async function overpassPlaces(lat, lon, type, radius) {
     const kinds = Array.isArray(type) ? type : (type === 'all' ? ['cafe', 'shop', 'fuel', 'ev', 'parking'] : [type]);
@@ -327,6 +330,7 @@ return unique;
         catch (__) { throw new Error(label('placesError')); }
       }
     }
+
 
     const now = new Date();
     const mapped = raw.filter(p => !isClosedOrInactive(p.tags)).map(p => {
