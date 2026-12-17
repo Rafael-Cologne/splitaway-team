@@ -1,0 +1,12 @@
+{
+  "name": "useaway-e2e",
+  "private": true,
+  "description": "E2E-тесты Useaway (Playwright). Пишут в рабочую базу только поездки «TEST E2E …» и удаляют их.",
+  "scripts": {
+    "test": "playwright test",
+    "test:repeat": "playwright test --repeat-each=3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
