@@ -1467,6 +1467,25 @@ function _cvScaleCents(map,target,k){
   order.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).forEach(([f,i])=>{if(rest<0&&f<1-1e-9){fl[i]--;rest++;}});
   const out={};keys.forEach((key,i)=>{out[key]=fl[i]});return out;
 }
+// Доли и цены строк хранятся в основной валюте. Округление — по наибольшим остаткам.
+function scaleExpenseParts(parts,amount){
+  const cents=Object.fromEntries(Object.entries(parts).map(([key,v])=>[key,Math.round(Number(v)*100)]));
+  const sum=Object.values(cents).reduce((a,b)=>a+b,0);
+  if(!sum)return null;
+  const target=Math.round(amount*100);
+  const scaled=_cvScaleCents(cents,target,target/sum);
+  return Object.fromEntries(Object.entries(scaled).map(([key,v])=>[key,v/100]));
+}
+function expenseItemsAtTotal(items,amount){
+  const prices=scaleExpenseParts(items.map(it=>it.price),amount);
+  return prices?items.map((it,i)=>({...it,price:prices[i]})):items;
+}
+// Старые заказы могли хранить цены в исходной валюте без отдельного кода строки.
+function expenseDisplayItems(e){
+  const sum=e.items.reduce((s,it)=>s+Math.round(it.price*100),0);
+  return e.originalCurrency&&sum===Math.round(e.originalAmount*100)&&sum!==Math.round(e.amount*100)
+    ?expenseItemsAtTotal(e.items,e.amount):e.items;
+}
 function _cvSameCents(a,b){const ka=Object.keys(a),kb=Object.keys(b);return ka.length===kb.length&&ka.every(key=>a[key]===b[key])}
 // баланс в центах, как в calcBal(), но по переданным спискам
 function _cvNet(expenses,settled){
@@ -1543,7 +1562,7 @@ function convertTripCurrency(from,to,quote){
     const hadSplits=!!(src.splits&&Object.keys(src.splits).length);
     e.splits=null;
     if(hadSplits||!_cvSameCents(sc,expenseSharesCents(e))){e.splits={};Object.keys(sc).forEach(p=>{e.splits[p]=sc[p]/100})}
-    if(Array.isArray(e.items))e.items=e.items.map(it=>({...it,price:_cvRound((Number(it.price)||0)*k)}));
+    if(Array.isArray(e.items))e.items=expenseItemsAtTotal(e.items,na);
     return e;
   });
   const tr=JSON.parse(JSON.stringify(S.treasury||{total:0,spent:0,contributions:[],holder:null}));
@@ -2959,7 +2978,7 @@ function showExpDetail(id){
     <div style="margin-bottom:14px">
       <div class="sec-ttl" style="margin-bottom:8px">${t('modal_exp_detail_orders')}</div>
       <div class="card" style="padding:14px">
-        ${e.items.map(it=>`<div class="ritem">
+        ${expenseDisplayItems(e).map(it=>`<div class="ritem">
           <div style="flex:1;font-size:0.86rem">${escHtml(it.name)}</div>
           <div style="color:${(it.assignees&&it.assignees.length)?ac(it.assignees[0]):(it.assignedTo?ac(it.assignedTo):'var(--t2)')};font-size:0.76rem;font-weight:600">${(it.assignees&&it.assignees.length)?it.assignees.map(a=>escHtml(a)).join(', '):(it.assignedTo?escHtml(it.assignedTo):t('btn_select_all'))}</div>
           <div style="font-family:var(--mono);font-weight:600;font-size:0.86rem">${fm(it.price)}</div>
@@ -3044,17 +3063,23 @@ async function saveExpEdit(id){
   const date=document.getElementById('ed-date')?.value||e.date;
   if(!name){toast(t('toast_enter_name'));return;}
   if(!amount||amount<=0){toast(t('toast_enter_amount'));return;}
+  // Проверяем лимит до изменения любых полей расхода.
+  const deltaCents=Math.round(amount*100)-Math.round(e.amount*100);
+  if(e.fromTreasury&&deltaCents>0&&deltaCents>Math.round(S.treasury.total*100)-Math.round(S.treasury.spent*100)){
+    toast(t('toast_insufficient_funds'));return;
+  }
+  let nextPayer=e.paidBy;
   // Участники расхода из кассы тоже определяют, на кого списывается доля.
   if(!e.fromTreasury){
     const payerBtn=document.querySelector('#ed-payers [data-ed-payer].on');
-    if(payerBtn)e.paidBy=payerBtn.dataset.edPayer;
+    if(payerBtn)nextPayer=payerBtn.dataset.edPayer;
   }
   if(!e.fromTreasury||!e.splits||!Object.keys(e.splits).length){
     const participants=[...document.querySelectorAll('.ed-check:checked')].map(c=>c.value);
     if(!participants.length){toast(t('toast_select_participants'));return;}
     // Состав участников изменился, а доли остались от старого состава (Glühwein: 6 человек, а 24 € делилось на 8 по 3 €).
     // Пересчитываем доли заново для нового состава.
-    const oldSet=e.splits?Object.keys(e.splits).filter(k=>e.splits[k]>0).sort().join('\x1f'):'';
+    const oldSet=e.splits?(e.participants||[]).slice().sort().join('\x1f'):'';
     if(e.splits&&Object.keys(e.splits).length&&oldSet!==participants.slice().sort().join('\x1f')){
       const ns=typeof buildUnitSplits==='function'?buildUnitSplits(amount,participants,e.pairReps||{}):null;
       if(ns)e.splits=ns;else delete e.splits;
@@ -3062,23 +3087,11 @@ async function saveExpEdit(id){
     e.participants=participants;
   }
   e.date=date;
-  if(e.fromTreasury&&amount>e.amount&&(amount-e.amount)>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return;}
-  if(e.fromTreasury&&e.amount!==amount)S.treasury.spent=S.treasury.spent-e.amount+amount;
-  // Если у расхода есть персонализированные доли (e.splits из "Заказа"),
-  // и сумма изменилась — пропорционально пересчитываем доли, иначе они
-  // рассинхронизируются с новой суммой и баланс перестанет сходиться к нулю.
-  if(e.splits&&Object.keys(e.splits).length&&e.amount!==amount){
-    const oldTotal=Object.values(e.splits).reduce((s,v)=>s+v,0);
-    const scale=oldTotal>0?amount/oldTotal:0;
-    const keys=Object.keys(e.splits);
-    keys.forEach(k=>{e.splits[k]=Math.round(e.splits[k]*scale*100)/100;});
-    // Устраняем остаточную копейку округления — добавляем/вычитаем её у доли с наибольшим значением
-    const newTotal=Object.values(e.splits).reduce((s,v)=>s+v,0);
-    const residual=Math.round((amount-newTotal)*100)/100;
-    if(residual!==0&&keys.length){
-      const maxKey=keys.reduce((a,b)=>e.splits[a]>=e.splits[b]?a:b);
-      e.splits[maxKey]=Math.round((e.splits[maxKey]+residual)*100)/100;
-    }
+  e.paidBy=nextPayer;
+  if(e.fromTreasury)S.treasury.spent=(Math.round(S.treasury.spent*100)+deltaCents)/100;
+  if(deltaCents){
+    if(e.splits)e.splits=scaleExpenseParts(e.splits,amount);
+    if(e.items?.length)e.items=expenseItemsAtTotal(e.items,amount);
   }
   const previousAvatar=e.avatar||null;
   e.name=name;e.amount=amount;e.comment=comment;e.avatar=_expenseAvatarEditDraft;
@@ -3488,14 +3501,14 @@ async function saveExp(){
   const fromTreasury=rawPayer==='_treasury';
   // При оплате из кассы участники не нужны — все уже скинулись
   if(fromTreasury){
-    if(amt>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
+    if(Math.round(amt*100)>Math.round(S.treasury.total*100)-Math.round(S.treasury.spent*100)){toast(t('toast_insufficient_funds'));return}
     const participants=[...document.querySelectorAll('.ae-check:checked')].map(c=>c.value);
     const exp={id:uid(),name,amount:amt,comment,date,paidBy:'_treasury',createdBy:S.me||null,avatar:_expenseAvatarDraft,...money.metadata,
       participants:participants.length?participants:S.members.map(m=>m.name),
       fromTreasury:true,items:[]};
     S.expenses.push(exp);
     if(exp.avatar)queueExpenseAvatarSync(exp);
-    S.treasury.spent+=amt;
+    S.treasury.spent=_cvRound(S.treasury.spent+amt);
     saveLocal();closeModal('m-add-exp');renderAll();toast(t('toast_expense_saved_from_treasury'));
     rememberLocalExpenseAction(exp.id);notifyExpenseCreated(exp);
     if(typeof USE_SUPABASE!=='undefined'&&USE_SUPABASE){sbUpsertExpense(exp);setTimeout(sbSync,200);}
@@ -3519,8 +3532,7 @@ async function saveExp(){
     const keep=st.names.filter(n=>st.cents[n]>0);
     if(!keep.length){toast(t('toast_select_participants'));return}
     // сумма расхода в основной валюте может отличаться от введённой (расход в другой валюте) — пересчёт с точной копейкой
-    const baseC=Math.round(amt*100);let acc=0;exactSplits={};
-    keep.forEach((n,i)=>{const c=i===keep.length-1?baseC-acc:Math.round(st.cents[n]*baseC/st.total);acc+=c;exactSplits[n]=c/100;});
+    exactSplits=scaleExpenseParts(Object.fromEntries(keep.map(n=>[n,st.cents[n]/100])),amt);
     participants.length=0;keep.forEach(n=>participants.push(n));
   }
   const unitSplits=exactSplits||buildUnitSplits(amt,participants,pairReps);
@@ -3575,8 +3587,7 @@ function perShare(e){
 // та же приоритетность, что использует calcBal(): персонализированные
 // e.splits (из "Заказа") имеют приоритет над юнит-расчётом через unitsForExp.
 function shareForExp(e,name){
-  if(e.splits&&Object.prototype.hasOwnProperty.call(e.splits,name))return e.splits[name];
-  return perShare(e)*unitsForExp(e,name);
+  return expenseShareCents(e,name)/100;
 }
 // Доля расхода — не платёж и не погашение долга. Центы распределяются
 // детерминированно: сумма долей всегда равна сумме расхода, без потери цента
@@ -5012,35 +5023,21 @@ if(_saveMyOrderPending)return;
     }
 
     const fromTreasury=payer==='_treasury';
-    if(fromTreasury&&total>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
+    if(fromTreasury&&_moCents(total)>_moCents(S.treasury.total)-_moCents(S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
 
     const rawSplits={};
     Object.entries(moPersonCents(_assigned)).forEach(([n,c])=>{rawSplits[n]=c/100;});
 
-    const splits={};
-    const ratio = origTotal > 0 ? (total / origTotal) : 1;
-    Object.entries(rawSplits).forEach(([n,val])=>{
-      splits[n] = Math.round(val * ratio * 100) / 100;
-    });
-
-    const splitsKeys=Object.keys(splits);
-    if(splitsKeys.length){
-      const splitsTotal=Object.values(splits).reduce((s,v)=>s+v,0);
-      const residual=Math.round((total-splitsTotal)*100)/100;
-      if(residual!==0){
-        const maxKey=splitsKeys.reduce((a,b)=>splits[a]>=splits[b]?a:b);
-        splits[maxKey]=Math.round((splits[maxKey]+residual)*100)/100;
-      }
-    }
-
+    const splits=scaleExpenseParts(rawSplits,total);
+    if(!splits){toast(t('toast_enter_amount'));return}
     const participants=Object.keys(splits);
     const exp={
       id:uid(),name,amount:total,...fxMeta,comment:'',date:_moDate||today(),
       paidBy:fromTreasury?'_treasury':payer,
       participants,splits,fromTreasury,createdBy:S.me||null,
-      items:_assigned.map(it=>({name:String(it.name).trim(),price:_moCents(it.price)/100,qty:it.qty||1,assignees:it.assignees}))
+      items:expenseItemsAtTotal(_assigned.map(it=>({name:String(it.name).trim(),price:_moCents(it.price)/100,qty:it.qty||1,assignees:it.assignees})),total)
     };
-    if(fromTreasury)S.treasury.spent+=total;
+    if(fromTreasury)S.treasury.spent=_cvRound(S.treasury.spent+total);
     S.expenses.push(exp);
     save();closeModal('m-my-order');renderAll();
     const parts=Object.entries(splits).map(([n,a])=>n+': '+fm(a)).join(', ');
