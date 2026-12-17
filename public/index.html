@@ -1456,17 +1456,69 @@ async function onCurrencyChange(code){
 }
 // ── b38: смена основной валюты поездки с пересчётом сумм ──
 function _cvRound(x){return Math.round((Number(x)+Number.EPSILON)*100)/100}
-function _cvScaleSplits(splits,newTotal,k){
-  if(!splits||!Object.keys(splits).length)return splits||null;
-  const keys=Object.keys(splits);
-  const out={};keys.forEach(key=>{out[key]=_cvRound((Number(splits[key])||0)*k)});
-  const oldSum=keys.reduce((a,key)=>a+(Number(splits[key])||0),0);
-  // доли из «Заказа» в сумме равны расходу — после пересчёта тоже (копейка округления — у самой большой доли)
-  if(Math.abs(oldSum-(newTotal/k))<0.011||Math.abs(_cvRound(oldSum*k)-newTotal)<0.011){
-    const diff=_cvRound(newTotal-keys.reduce((a,key)=>a+out[key],0));
-    if(diff){const big=keys.reduce((a,b)=>out[a]>=out[b]?a:b);out[big]=_cvRound(out[big]+diff);}
+// 1.0.26 (#127): доли пересчитываются в центах (наибольший остаток), а не заново делятся от округлённой суммы —
+// иначе копейка остатка переходит к другому участнику и в рассчитанной поездке появляются долги «0,39».
+function _cvScaleCents(map,target,k){
+  const keys=Object.keys(map);if(!keys.length)return {};
+  const exact=keys.map(key=>(Number(map[key])||0)*k),fl=exact.map(Math.floor);
+  let rest=Math.round(target-fl.reduce((a,b)=>a+b,0));
+  const order=exact.map((v,i)=>[v-fl[i],i]);
+  order.sort((a,b)=>b[0]-a[0]||a[1]-b[1]).forEach(([f,i])=>{if(rest>0&&f>1e-9){fl[i]++;rest--;}});
+  order.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).forEach(([f,i])=>{if(rest<0&&f<1-1e-9){fl[i]--;rest++;}});
+  const out={};keys.forEach((key,i)=>{out[key]=fl[i]});return out;
+}
+function _cvSameCents(a,b){const ka=Object.keys(a),kb=Object.keys(b);return ka.length===kb.length&&ka.every(key=>a[key]===b[key])}
+// баланс в центах, как в calcBal(), но по переданным спискам
+function _cvNet(expenses,settled){
+  const net={};
+  expenses.forEach(e=>{
+    if(e.fromTreasury||e.paidBy==='_treasury')return;
+    net[e.paidBy]=(net[e.paidBy]||0)+Math.round(Number(e.amount)*100);
+    Object.entries(expenseSharesCents(e)).forEach(([p,c])=>{net[p]=(net[p]||0)-c});
+  });
+  settled.forEach(d=>{
+    if(d.voidedAt)return;const c=Math.round(Number(d.amount)*100);
+    net[d.from]=(net[d.from]||0)+c;net[d.to]=(net[d.to]||0)-c;
+  });
+  return net;
+}
+// Округления погашений и долей могут расходиться на копейку. Баланс каждого после пересчёта должен быть
+// равен его прежнему балансу по курсу (нулевой остаётся нулевым). Копейка переносится по цепочке:
+// между долями участников одного расхода (сумма расхода не меняется) или в погашении между двумя людьми.
+function _cvKeepBalances(expenses,settled,target,net){
+  const delta={};Object.keys({...target,...net}).forEach(p=>{const d=(target[p]||0)-(net[p]||0);if(d)delta[p]=d});
+  if(!Object.keys(delta).length)return;
+  const exps=expenses.filter(e=>!(e.fromTreasury||e.paidBy==='_treasury')).sort((x,y)=>Math.abs(y.amount)-Math.abs(x.amount))
+    .map(e=>({e,sh:expenseSharesCents(e),dirty:false}));
+  const sts=settled.filter(d=>!d.voidedAt).map(d=>({d,c:Math.round(Number(d.amount)*100)}));
+  // ребро «поднять баланс a на копейку, опустить b»
+  const edges=a=>{
+    const out=[];
+    exps.forEach(x=>{if((x.sh[a]||0)>=1)Object.keys(x.sh).forEach(b=>{if(b!==a)out.push({b,go:()=>{x.sh[a]--;x.sh[b]++;x.dirty=true}})})});
+    sts.forEach(x=>{
+      if(x.d.from===a)out.push({b:x.d.to,go:()=>{x.c++}});
+      else if(x.d.to===a&&x.c>1)out.push({b:x.d.from,go:()=>{x.c--}});
+    });
+    return out;
+  };
+  for(let guard=0;guard<1000;guard++){
+    const p=Object.keys(delta).find(k=>delta[k]>0);if(!p)break;
+    // кратчайшая цепочка от p к тому, у кого копейка лишняя
+    const prev={[p]:null},queue=[p];let q=null;
+    while(queue.length&&!q){
+      const a=queue.shift();
+      for(const ed of edges(a)){
+        if(ed.b in prev)continue;prev[ed.b]={a,ed};
+        if(delta[ed.b]<0){q=ed.b;break}
+        queue.push(ed.b);
+      }
+    }
+    if(!q)break;
+    for(let n=q;prev[n];n=prev[n].a)prev[n].ed.go();
+    delta[p]--;delta[q]++;
   }
-  return out;
+  exps.forEach(x=>{if(x.dirty){x.e.splits={};Object.keys(x.sh).forEach(k=>{x.e.splits[k]=x.sh[k]/100})}});
+  sts.forEach(x=>{x.d.amount=x.c/100});
 }
 function convertTripCurrency(from,to,quote){
   const rate=Number(quote.rate);
@@ -1486,7 +1538,11 @@ function convertTripCurrency(from,to,quote){
     }
     const k=old?na/old:rate;
     e.amount=na;e.baseCurrency=to;
-    e.splits=_cvScaleSplits(e.splits,na,k);
+    const oldC=expenseSharesCents(src),oldSum=Object.values(oldC).reduce((x,y)=>x+y,0);
+    const naC=Math.round(na*100),sc=_cvScaleCents(oldC,oldSum===Math.round(old*100)?naC:Math.round(oldSum*k),k);
+    const hadSplits=!!(src.splits&&Object.keys(src.splits).length);
+    e.splits=null;
+    if(hadSplits||!_cvSameCents(sc,expenseSharesCents(e))){e.splits={};Object.keys(sc).forEach(p=>{e.splits[p]=sc[p]/100})}
     if(Array.isArray(e.items))e.items=e.items.map(it=>({...it,price:_cvRound((Number(it.price)||0)*k)}));
     return e;
   });
@@ -1499,6 +1555,7 @@ function convertTripCurrency(from,to,quote){
   const newSpentEx=expenses.filter(e=>e.fromTreasury).reduce((a,e)=>a+e.amount,0);
   tr.spent=Math.abs(oldSpentEx-(Number(tr.spent)||0))<0.005?_cvRound(newSpentEx):_cvRound((Number(tr.spent)||0)*rate);
   const settledDebts=(S.settledDebts||[]).map(d=>({...d,amount:_cvRound((Number(d.amount)||0)*rate)}));
+  _cvKeepBalances(expenses,settledDebts,_cvScaleCents(_cvNet(S.expenses,S.settledDebts||[]),0,rate),_cvNet(expenses,settledDebts));
   return {expenses,treasury:tr,settledDebts};
 }
 function _cvRateText(from,to,rate){
