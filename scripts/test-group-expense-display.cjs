@@ -56,11 +56,14 @@ const context = {
   createTextElement:(tag,value,cls)=>{const el=new Element(tag);el.textContent=String(value);el.className=cls;return el;},
   setSafeText:(el,value)=>{el.textContent=String(value);},
   openModal:()=>{},closeModal:()=>{},showExpDetail:()=>{},
-  simplify:()=>[],
+  simplify:()=>[],peopleIcon:()=>'',avPhoto:()=>'',
+  // показ суммы в двух валютах проверяется отдельно (test-expense-display-currency); здесь — только итоги
+  expenseViewMarkup:n=>context.fm(n),expenseViewText:n=>context.fm(n),
 };
 context.groupOf=name=>context.S.groups.find(g=>g.members.includes(name));
 vm.createContext(context);
-vm.runInContext(section('getPairRepForExp','calcBal'),context);
+vm.runInContext(html.slice(html.indexOf('function exactShare('),html.indexOf('\nfunction ',html.indexOf('function exactShare('))),context);
+vm.runInContext(section('pairRepEntryForExp','calcBal'),context);
 vm.runInContext(section('calcBal','simplify'),context);
 vm.runInContext(section('bindGroupExpenseHeaders','memberLastAction'),context);
 vm.runInContext(section('renderBalances','showPersonDetail'),context);

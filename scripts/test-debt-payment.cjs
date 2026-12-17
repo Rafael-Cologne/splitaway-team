@@ -9,7 +9,7 @@ function extract(name){
 }
 const parser=extract('parseDebtPaymentCents');
 const parse=vm.runInNewContext(parser+';parseDebtPaymentCents');
-const simplify=vm.runInNewContext(extract('simplify')+';simplify');
+const simplify=vm.runInNewContext(extract('balCents')+';'+extract('simplify')+';simplify');
 assert.equal(simplify({A:-0.01,B:0.01})[0].amount,0.01);
 assert.equal(simplify({A:-0.00999999999,B:0.00999999999})[0].amount,0.01);
 assert.equal(simplify({A:0,B:0}).length,0);

@@ -59,7 +59,8 @@ const today = new Date().toISOString().slice(0, 10);
   calls.length = 0;
   context.fetch = async url => { calls.push(url); return Response.json({ date: '2022-03-01', base: 'EUR', quote: 'RUB', rate: 117.201 }); };
   await assert.rejects(request('EUR', 'RUB', signal), /rate_unavailable/);
-  assert.equal(calls.length, 2);
+  // прокси приложения → Frankfurter с провайдером → Frankfurter без провайдера
+  assert.equal(calls.length, 3);
   const cancelled = new AbortController(); cancelled.abort();
   await assert.rejects(request('EUR', 'RUB', cancelled.signal));
   console.log('PASS: ECB current, RUB skips ECB, pinned fallback, stale rejection, cancellation');
