@@ -40,7 +40,7 @@
   const geoLang = () => (['ru', 'en', 'de', 'fr', 'it', 'es', 'pt', 'pl', 'el', 'tr'].includes(lang()) ? lang() : 'en');
   const dayName = s => parse(s).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
   const dayLong = s => parse(s).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'long' });
-  const rangeLabel = (a, b) => { const A = parse(a), B = parse(b); return A.getMonth() === B.getMonth() ? A.getDate() + ' – ' + B.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : dayName(a) + ' – ' + B.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }); };
+  const rangeLabel = (a, b) => { const A = parse(a), B = parse(b); if (A.getFullYear() !== B.getFullYear()) return [A, B].map(d => d.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })).join(' – '); return A.getMonth() === B.getMonth() ? A.getDate() + ' – ' + B.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : dayName(a) + ' – ' + B.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }); };
   const hhmm = t => String(t || '').slice(11, 16);
   const ls = {
     get(k, f) { try { const v = localStorage.getItem(k); return v == null ? f : JSON.parse(v); } catch (_) { return f; } },

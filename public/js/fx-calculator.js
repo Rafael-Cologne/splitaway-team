@@ -38,15 +38,16 @@
   }
 
   function decimalParts(value, maxFraction) {
-    const raw = String(value).trim().replace(',', '.');
+    const raw = typeof value === 'number' && value > 0 && value < 1e-6
+      ? value.toFixed(12) : String(value).trim().replace(',', '.');
     const match = raw.match(/^(\d{1,9})(?:\.(\d{1,12}))?$/);
-    if (!match || (match[2] || '').length > maxFraction) return null;
-    return { units: BigInt(match[1] + (match[2] || '').padEnd(maxFraction, '0')), scale: maxFraction };
+    const fraction = (match?.[2] || '').replace(/0+$/, '');
+    if (!match || fraction.length > maxFraction) return null;
+    return { units: BigInt(match[1] + fraction.padEnd(maxFraction, '0')), scale: maxFraction };
   }
 
-  function convertMinor(amount, rate, source, target) {
+  function convertMinor(amount, rate, source, target, targetDigits = Math.max(2, currencyDigits(target))) {
     const sourceDigits = currencyDigits(source);
-    const targetDigits = Math.max(2, currencyDigits(target));
     const a = decimalParts(amount, sourceDigits);
     const r = decimalParts(rate, 12);
     if (!a || !r || a.units <= 0n || r.units <= 0n) return null;

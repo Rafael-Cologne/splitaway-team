@@ -41,37 +41,37 @@ window.applyTranslations=function(){};
 </script>
 <!-- i18n — 7 languages + currency list -->
 <script src="/js/i18n.js?v=1.0.25-168-team"></script>
-<script src="/js/module-ui-locales.js?v=1.0.25-163-team"></script>
+<script src="/js/module-ui-locales.js?v=1.0.25-169-qa"></script>
 <script src="/js/module-ui-i18n.js?v=1.0.25-140-team"></script>
 <script src="/js/trip-currency.js?v=1.0.25-112-team"></script>
 <script src="/js/currency-picker.js?v=1.0.25-168-team"></script>
 <script src="/js/balance-explain.js?v=1.0.25-168-team"></script>
 <script src="/js/currency-names.js?v=1.0.25-124-team"></script>
-<script src="/js/fx-calculator.js?v=1.0.25-112-team"></script>
+<script src="/js/fx-calculator.js?v=1.0.25-169-qa"></script>
 <script src="/js/archive-i18n.js?v=1.0.25-112-team"></script>
 <!-- Splitaway Team: новая главная страница (Travel Hub) -->
 <link rel="stylesheet" href="/css/hub.css?v=1.0.25-168-team">
 <script src="/js/services-config.js?v=1.0.25-160-team"></script>
 <script src="/js/hub-icons.js?v=1.0.25-112-team"></script>
-<script src="/js/place-photo.js?v=1.0.25-112-team"></script>
-<script src="/js/hub.js?v=1.0.25-168-team"></script>
+<script src="/js/place-photo.js?v=1.0.25-169-qa"></script>
+<script src="/js/hub.js?v=1.0.25-169-qa"></script>
 <script src="/js/personal-key.js?v=1.0.25-135-team" defer></script>
 <!-- Модули сервисов: у каждого свой файл и свой ответственный (см. js/modules/_template.js) -->
 <script src="/js/modules/route.js?v=1.0.25-135-team" defer></script>
-<script src="/js/modules/calendar.js?v=1.0.25-135-team" defer></script>
-<script src="/js/modules/bookings.js?v=1.0.25-163-team" defer></script>
-<script src="/js/modules/currency.js?v=1.0.25-141-team" defer></script>
+<script src="/js/modules/calendar.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/bookings.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/currency.js?v=1.0.25-169-qa" defer></script>
 <script src="/js/modules/guide.js?v=1.0.25-145-team" defer></script>
-<script src="/js/modules/translator.js?v=1.0.25-159-team" defer></script>
-<script src="/js/modules/weather.js?v=1.0.25-167-team" defer></script>
-<script src="/js/modules/checklist.js?v=1.0.25-160-team" defer></script>
+<script src="/js/modules/translator.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/weather.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/checklist.js?v=1.0.25-169-qa" defer></script>
 <script src="/js/modules/transport.js?v=1.0.25-112-team" defer></script>
 <script src="/js/modules/nearby.js?v=1.0.25-148-team" defer></script>
-<script src="/js/modules/stats.js?v=1.0.25-140-team" defer></script>
+<script src="/js/modules/stats.js?v=1.0.25-169-qa" defer></script>
 <script src="/js/modules/emergency.js?v=1.0.25-138-team" defer></script>
 <script src="/js/modules/offline.js?v=1.0.25-140-team" defer></script>
-<script src="/js/modules/diary.js?v=1.0.25-140-team" defer></script>
-<script src="/js/modules/assistant.js?v=1.0.25-136-team" defer></script>
+<script src="/js/modules/diary.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/assistant.js?v=1.0.25-169-qa" defer></script>
 <style>
 :root{
   --bg:#0a0a0f;--bg2:#111118;--bg3:#1c1c28;
@@ -550,7 +550,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
       <div class="iw"><label class="il" data-i18n="label_trip_name">Название поездки</label><input class="inp" id="ct-name"></div>
       <div class="iw"><label class="il" data-i18n="label_destination">Направление</label><input class="inp" id="ct-dest" data-i18n-attr="placeholder" data-i18n="placeholder_destination" placeholder="Город, страна" oninput="suggestTripCurrency();destHint(this)"><div class="dest-hint" id="ct-dest-hint" data-i18n="dest_emergency_hint">Укажите город или страну — «Экстренно» заранее сохранит номера, больницы, аптеки и посольства и покажет их даже без интернета.</div></div>
       <div class="iw"><label class="il" data-i18n="label_trip_dates_optional">Даты поездки (необязательно)</label><div style="display:flex;gap:8px"><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_start">Начало</span><input class="inp" id="ct-start" type="date"></label><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_end">Конец</span><input class="inp" id="ct-end" type="date"></label></div></div>
-      <div class="iw"><label class="il" for="ct-currency" data-i18n="primary_currency_label">Основная валюта</label><select class="inp" id="ct-currency" style="width:100%" required onchange="this.dataset.currencyManual='1'"></select></div>
+      <div class="iw"><label class="il" for="ct-currency" data-i18n="primary_currency_label">Основная валюта</label><select class="inp" id="ct-currency" style="width:100%" required onchange="this.dataset.currencyManual=this.value?'1':''"></select></div>
       <div class="iw"><label class="il" for="ct-secondary-currency" data-i18n="secondary_currency_label">Дополнительная валюта (необязательно)</label><select class="inp" id="ct-secondary-currency" style="width:100%"></select></div>
       <div class="iw"><label class="il" data-i18n="label_treasury_amount">Общая касса</label><input class="inp" id="ct-cash" type="text" inputmode="decimal" data-money placeholder="0" min="0"></div>
       <div class="iw">
@@ -1354,9 +1354,7 @@ function groupDisplayName(group,members){
 }
 // 1.0.22: точная доля участника в расходе — та же формула, что в calcBal()
 function exactShare(e,name){
-  if(e.splits&&Object.keys(e.splits).length)return Number(e.splits[name])||0;
-  if(!(e.participants||[]).includes(name))return 0;
-  return perShare(e)*unitsForExp(e,name);
+  return expenseShareCents(e,name)/100;
 }
 function owesYou(info){
   if(info&&info.isGroup&&(info.members||[]).length>1)return t('owes_you_pl');
@@ -1366,7 +1364,10 @@ function owes(name){return mg(name)==='f'?t('owes_f'):t('owes_m')}
 function paidVerb(name){return mg(name)==='f'?t('paid_f'):t('paid_m')}
 function memberRole(name){return mg(name)==='f'?t('role_f'):t('role_m')}
 function fm(n,currCode){
-  const sym=getCurrencySymbol(currCode);
+  const trip=typeof S==='undefined'?null:S.trip;
+  const base=trip?.currency,extra=trip?.secondaryCurrency;
+  const ambiguous=base&&extra&&base!==extra&&getCurrencySymbol(base)===getCurrencySymbol(extra);
+  const sym=ambiguous&&[base,extra].includes(currCode||base)?currCode||base:getCurrencySymbol(currCode);
   const val=(Math.round(n*100)/100).toLocaleString(fmtLocale(),{minimumFractionDigits:2,maximumFractionDigits:2});
   return val+' '+sym;
 }
@@ -1415,7 +1416,7 @@ function expenseViewAmounts(amount,expense){
   // без дополнительной валюты extra=undefined: без проверки extra сравнение undefined===undefined роняло экран «Расходы»
   const original=extra&&expense?.originalCurrency===extra&&expense.originalAmount!=null&&Number.isFinite(Number(expense.originalAmount))?fm(expense.originalAmount,extra):null;
   if(expenseViewCode()===extra&&rate)return {main:(original||amount===0?'':'≈ ')+ (original||fm(amount*rate,extra)),secondary:fm(amount,base)};
-  return {main:fm(amount,base),secondary:original||rate&&extra?`${amount===0?'':'≈ '}${fm(amount*rate,extra)}`:''};
+  return {main:fm(amount,base),secondary:original||(rate&&extra?`${amount===0?'':'≈ '}${fm(amount*rate,extra)}`:'')};
 }
 function expenseViewMarkup(amount,expense,showPlus=false){
   const shown=expenseViewAmounts(amount,expense);
@@ -1456,17 +1457,88 @@ async function onCurrencyChange(code){
 }
 // ── b38: смена основной валюты поездки с пересчётом сумм ──
 function _cvRound(x){return Math.round((Number(x)+Number.EPSILON)*100)/100}
-function _cvScaleSplits(splits,newTotal,k){
-  if(!splits||!Object.keys(splits).length)return splits||null;
-  const keys=Object.keys(splits);
-  const out={};keys.forEach(key=>{out[key]=_cvRound((Number(splits[key])||0)*k)});
-  const oldSum=keys.reduce((a,key)=>a+(Number(splits[key])||0),0);
-  // доли из «Заказа» в сумме равны расходу — после пересчёта тоже (копейка округления — у самой большой доли)
-  if(Math.abs(oldSum-(newTotal/k))<0.011||Math.abs(_cvRound(oldSum*k)-newTotal)<0.011){
-    const diff=_cvRound(newTotal-keys.reduce((a,key)=>a+out[key],0));
-    if(diff){const big=keys.reduce((a,b)=>out[a]>=out[b]?a:b);out[big]=_cvRound(out[big]+diff);}
+// 1.0.26 (#127): доли пересчитываются в центах (наибольший остаток), а не заново делятся от округлённой суммы —
+// иначе копейка остатка переходит к другому участнику и в рассчитанной поездке появляются долги «0,39».
+function _cvScaleCents(map,target,k){
+  const keys=Object.keys(map);if(!keys.length)return {};
+  const exact=keys.map(key=>(Number(map[key])||0)*k),fl=exact.map(Math.floor);
+  let rest=Math.round(target-fl.reduce((a,b)=>a+b,0));
+  const order=exact.map((v,i)=>[v-fl[i],i]);
+  order.sort((a,b)=>b[0]-a[0]||a[1]-b[1]).forEach(([f,i])=>{if(rest>0&&f>1e-9){fl[i]++;rest--;}});
+  order.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).forEach(([f,i])=>{if(rest<0&&f<1-1e-9){fl[i]--;rest++;}});
+  const out={};keys.forEach((key,i)=>{out[key]=fl[i]});return out;
+}
+// Доли и цены строк хранятся в основной валюте. Округление — по наибольшим остаткам.
+function scaleExpenseParts(parts,amount){
+  const cents=Object.fromEntries(Object.entries(parts).map(([key,v])=>[key,Math.round(Number(v)*100)]));
+  const sum=Object.values(cents).reduce((a,b)=>a+b,0);
+  if(!sum)return null;
+  const target=Math.round(amount*100);
+  const scaled=_cvScaleCents(cents,target,target/sum);
+  return Object.fromEntries(Object.entries(scaled).map(([key,v])=>[key,v/100]));
+}
+function expenseItemsAtTotal(items,amount){
+  const prices=scaleExpenseParts(items.map(it=>it.price),amount);
+  return prices?items.map((it,i)=>({...it,price:prices[i]})):items;
+}
+// Старые заказы могли хранить цены в исходной валюте без отдельного кода строки.
+function expenseDisplayItems(e){
+  const sum=e.items.reduce((s,it)=>s+Math.round(it.price*100),0);
+  return e.originalCurrency&&sum===Math.round(e.originalAmount*100)&&sum!==Math.round(e.amount*100)
+    ?expenseItemsAtTotal(e.items,e.amount):e.items;
+}
+function _cvSameCents(a,b){const ka=Object.keys(a),kb=Object.keys(b);return ka.length===kb.length&&ka.every(key=>a[key]===b[key])}
+// баланс в центах, как в calcBal(), но по переданным спискам
+function _cvNet(expenses,settled){
+  const net={};
+  expenses.forEach(e=>{
+    if(e.fromTreasury||e.paidBy==='_treasury')return;
+    net[e.paidBy]=(net[e.paidBy]||0)+Math.round(Number(e.amount)*100);
+    Object.entries(expenseSharesCents(e)).forEach(([p,c])=>{net[p]=(net[p]||0)-c});
+  });
+  settled.forEach(d=>{
+    if(d.voidedAt)return;const c=Math.round(Number(d.amount)*100);
+    net[d.from]=(net[d.from]||0)+c;net[d.to]=(net[d.to]||0)-c;
+  });
+  return net;
+}
+// Округления погашений и долей могут расходиться на копейку. Баланс каждого после пересчёта должен быть
+// равен его прежнему балансу по курсу (нулевой остаётся нулевым). Копейка переносится по цепочке:
+// между долями участников одного расхода (сумма расхода не меняется) или в погашении между двумя людьми.
+function _cvKeepBalances(expenses,settled,target,net){
+  const delta={};Object.keys({...target,...net}).forEach(p=>{const d=(target[p]||0)-(net[p]||0);if(d)delta[p]=d});
+  if(!Object.keys(delta).length)return;
+  const exps=expenses.filter(e=>!(e.fromTreasury||e.paidBy==='_treasury')).sort((x,y)=>Math.abs(y.amount)-Math.abs(x.amount))
+    .map(e=>({e,sh:expenseSharesCents(e),dirty:false}));
+  const sts=settled.filter(d=>!d.voidedAt).map(d=>({d,c:Math.round(Number(d.amount)*100)}));
+  // ребро «поднять баланс a на копейку, опустить b»
+  const edges=a=>{
+    const out=[];
+    exps.forEach(x=>{if((x.sh[a]||0)>=1)Object.keys(x.sh).forEach(b=>{if(b!==a)out.push({b,go:()=>{x.sh[a]--;x.sh[b]++;x.dirty=true}})})});
+    sts.forEach(x=>{
+      if(x.d.from===a)out.push({b:x.d.to,go:()=>{x.c++}});
+      else if(x.d.to===a&&x.c>1)out.push({b:x.d.from,go:()=>{x.c--}});
+    });
+    return out;
+  };
+  for(let guard=0;guard<1000;guard++){
+    const p=Object.keys(delta).find(k=>delta[k]>0);if(!p)break;
+    // кратчайшая цепочка от p к тому, у кого копейка лишняя
+    const prev={[p]:null},queue=[p];let q=null;
+    while(queue.length&&!q){
+      const a=queue.shift();
+      for(const ed of edges(a)){
+        if(ed.b in prev)continue;prev[ed.b]={a,ed};
+        if(delta[ed.b]<0){q=ed.b;break}
+        queue.push(ed.b);
+      }
+    }
+    if(!q)break;
+    for(let n=q;prev[n];n=prev[n].a)prev[n].ed.go();
+    delta[p]--;delta[q]++;
   }
-  return out;
+  exps.forEach(x=>{if(x.dirty){x.e.splits={};Object.keys(x.sh).forEach(k=>{x.e.splits[k]=x.sh[k]/100})}});
+  sts.forEach(x=>{x.d.amount=x.c/100});
 }
 function convertTripCurrency(from,to,quote){
   const rate=Number(quote.rate);
@@ -1486,8 +1558,12 @@ function convertTripCurrency(from,to,quote){
     }
     const k=old?na/old:rate;
     e.amount=na;e.baseCurrency=to;
-    e.splits=_cvScaleSplits(e.splits,na,k);
-    if(Array.isArray(e.items))e.items=e.items.map(it=>({...it,price:_cvRound((Number(it.price)||0)*k)}));
+    const oldC=expenseSharesCents(src),oldSum=Object.values(oldC).reduce((x,y)=>x+y,0);
+    const naC=Math.round(na*100),sc=_cvScaleCents(oldC,oldSum===Math.round(old*100)?naC:Math.round(oldSum*k),k);
+    const hadSplits=!!(src.splits&&Object.keys(src.splits).length);
+    e.splits=null;
+    if(hadSplits||!_cvSameCents(sc,expenseSharesCents(e))){e.splits={};Object.keys(sc).forEach(p=>{e.splits[p]=sc[p]/100})}
+    if(Array.isArray(e.items))e.items=expenseItemsAtTotal(e.items,na);
     return e;
   });
   const tr=JSON.parse(JSON.stringify(S.treasury||{total:0,spent:0,contributions:[],holder:null}));
@@ -1499,6 +1575,7 @@ function convertTripCurrency(from,to,quote){
   const newSpentEx=expenses.filter(e=>e.fromTreasury).reduce((a,e)=>a+e.amount,0);
   tr.spent=Math.abs(oldSpentEx-(Number(tr.spent)||0))<0.005?_cvRound(newSpentEx):_cvRound((Number(tr.spent)||0)*rate);
   const settledDebts=(S.settledDebts||[]).map(d=>({...d,amount:_cvRound((Number(d.amount)||0)*rate)}));
+  _cvKeepBalances(expenses,settledDebts,_cvScaleCents(_cvNet(S.expenses,S.settledDebts||[]),0,rate),_cvNet(expenses,settledDebts));
   return {expenses,treasury:tr,settledDebts};
 }
 function _cvRateText(from,to,rate){
@@ -1635,6 +1712,9 @@ function fmtLocale(){return LOCALE_MAP[typeof getLang==='function'?getLang():'ru
 function sanitizeMoneyText(raw,maxDecimals,outSep){
   // 1.0.25: «0000,55» → «0,55», «,5» → «0,5», одна запятая/точка, не больше maxDecimals знаков после неё
   let s=String(raw).replace(/[^0-9.,]/g,'');
+  // Pasted amounts such as 1.234,56 and 1,234.56. A lone separator is still a decimal.
+  if(/^\d{1,3}(?:[.]\d{3})+,\d+$/.test(s))s=s.replace(/\./g,'');
+  else if(/^\d{1,3}(?:,\d{3})+\.\d+$/.test(s))s=s.replace(/,/g,'');
   const i=s.search(/[.,]/);
   let int=i<0?s:s.slice(0,i),frac=i<0?null:s.slice(i+1).replace(/[.,]/g,'');
   int=int.replace(/^0+(?=\d)/,'').slice(0,9);
@@ -1794,7 +1874,7 @@ function renderFirstRunPreferences(){
 function suggestTripCurrency(){
   const destination=document.getElementById('ct-dest')?.value.trim();
   const picker=document.getElementById('ct-currency');
-  if(!destination||!picker||picker.dataset.currencyManual==='1')return;
+  if(!picker||picker.dataset.currencyManual==='1')return;
   const currency=countryCurrencyFor(destination);
   if(currency){
     picker.value=currency;
@@ -1808,20 +1888,26 @@ function suggestTripCurrency(){
 function countryCurrencyFor(destination){
   destination=String(destination||'').trim();
   if(!destination)return null;
-  const normalize=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/\s+/g,' ').trim();
-  const aliases={россия:'RU',рф:'RU',сербия:'RS',германия:'DE',франция:'FR',италия:'IT',испания:'ES',португалия:'PT',швейцария:'CH',великобритания:'GB',англия:'GB',сша:'US',оаэ:'AE',турция:'TR',чехия:'CZ',польша:'PL',венгрия:'HU',хорватия:'HR',румыния:'RO',болгария:'BG',греция:'GR',черногория:'ME',босния:'BA','босния и герцеговина':'BA',албания:'AL',грузия:'GE',армения:'AM',азербайджан:'AZ',казахстан:'KZ',узбекистан:'UZ',украина:'UA',беларусь:'BY',таиланд:'TH',вьетнам:'VN',китай:'CN',япония:'JP','южная корея':'KR',индия:'IN',индонезия:'ID',малайзия:'MY',сингапур:'SG',австралия:'AU',канада:'CA',мексика:'MX',бразилия:'BR',аргентина:'AR',египет:'EG',марокко:'MA',израиль:'IL','саудовская аравия':'SA',катар:'QA',норвегия:'NO',швеция:'SE',дания:'DK',исландия:'IS',кипр:'CY',мальта:'MT',косово:'XK',нидерланды:'NL',бельгия:'BE',австрия:'AT',финляндия:'FI',ирландия:'IE'};
+  const normalize=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const aliases={usa:'US','u.s.a.':'US','united states of america':'US',uk:'GB','u.k.':'GB',uae:'AE','u.a.e.':'AE',россия:'RU',рф:'RU',сербия:'RS',германия:'DE',франция:'FR',италия:'IT',испания:'ES',португалия:'PT',швейцария:'CH',великобритания:'GB',англия:'GB',сша:'US',оаэ:'AE',турция:'TR',чехия:'CZ',польша:'PL',венгрия:'HU',хорватия:'HR',румыния:'RO',болгария:'BG',греция:'GR',черногория:'ME',босния:'BA','босния и герцеговина':'BA',албания:'AL',грузия:'GE',армения:'AM',азербайджан:'AZ',казахстан:'KZ',узбекистан:'UZ',украина:'UA',беларусь:'BY',таиланд:'TH',вьетнам:'VN',китай:'CN',япония:'JP','южная корея':'KR',индия:'IN',индонезия:'ID',малайзия:'MY',сингапур:'SG',австралия:'AU',канада:'CA',мексика:'MX',бразилия:'BR',аргентина:'AR',египет:'EG',марокко:'MA',израиль:'IL','саудовская аравия':'SA',катар:'QA',норвегия:'NO',швеция:'SE',дания:'DK',исландия:'IS',кипр:'CY',мальта:'MT',косово:'XK',нидерланды:'NL',бельгия:'BE',австрия:'AT',финляндия:'FI',ирландия:'IE'};
   const countryCurrencies=window.TRIP_COUNTRY_CURRENCIES||{};
   let names=window._tripCountryNames;
   if(!names){
     names=new Map(Object.entries(aliases).map(([name,code])=>[normalize(name),code]));
-    for(const locale of ['ru','en','de','fr','es','it','pt','pl','tr']){
+    if(typeof Intl.DisplayNames==='function')for(const locale of ['ru','en','de','fr','es','it','pt','pl','tr','el']){
       const display=new Intl.DisplayNames([locale],{type:'region'});
       for(const code of Object.keys(countryCurrencies))names.set(normalize(display.of(code)),code);
     }
     window._tripCountryNames=names;
   }
-  const tokens=destination.split(/[,;،]/).map(normalize);
-  const country=tokens.map(token=>names.get(token)||(/^[a-z]{2}$/i.test(token)?token.toUpperCase():null)).find(code=>countryCurrencies[code]);
+  // Match a full country name (including commas) before interpreting city initials as ISO codes.
+  const tokens=destination.split(/[,;،]/).map(normalize).filter(Boolean);
+  let country;
+  for(let i=Math.max(0,tokens.length-4);i<tokens.length&&!country;i++){
+    country=names.get(tokens.slice(i).join(', '));
+  }
+  if(!country)country=tokens.slice().reverse().map(name=>names.get(name)).find(Boolean);
+  if(!country)country=tokens.slice().reverse().map(name=>name.toUpperCase()).find(code=>/^[A-Z]{2}$/.test(code)&&countryCurrencies[code]);
   const currency=countryCurrencies[country];
   return currency&&CURRENCIES.some(item=>item.code===currency)?currency:null;
 }
@@ -2179,9 +2265,9 @@ const DEMO_CONTENT={
 function openDemoTrip(){
   resetTripScopedState();
   const demo=DEMO_CONTENT[getLang()]||DEMO_CONTENT.en;
-  const names=demo.people;
+  const names=demo.people.slice();
   S.trip={id:DEMO_TRIPS.local.id,name:demo.trip,dest:demo.dest,currency:'EUR',demo:true,demoLang:getLang()};
-  S.members=names.map((name,index)=>({name,gender:index===1||index===3?'f':'m'}));
+  S.members=names.map((name,index)=>({name,demoIndex:index,gender:index===1||index===3?'f':'m'}));
   S.groups=[{id:'demo-pair',type:'couple',members:[names[2],names[3]]}];
   S.expenses=[
     {id:'demo-1',name:demo.expenses[0],amount:480,date:today(),paidBy:names[0],participants:names,fromTreasury:false},
@@ -2199,17 +2285,55 @@ function translateDemoTripContent(locale){
   const from=DEMO_CONTENT[S.trip.demoLang]||DEMO_CONTENT.ru;
   const to=DEMO_CONTENT[locale]||DEMO_CONTENT.en;
   if(from===to)return;
-  const nameMap=new Map(from.people.map((name,index)=>[name,to.people[index]]));
+  const nameMap=new Map();
+  // Older demos have no demoIndex. Mark their original members once, before translating.
+  const legacy=!S.members.some(member=>Number.isInteger(member.demoIndex));
+  for(const member of S.members){
+    if(legacy)member.demoIndex=from.people.indexOf(member.name);
+    const i=member.demoIndex;
+    if(i>=0&&from.people[i]===member.name)nameMap.set(member.name,to.people[i]);
+  }
+  // Never merge a demo participant with a user-created namesake.
+  const occupied=new Set(S.members.map(member=>member.name));
+  let changed;
+  do{
+    changed=false;
+    for(const [name,target] of nameMap){
+      if(occupied.has(target)&&!nameMap.has(target)){nameMap.delete(name);changed=true}
+    }
+  }while(changed);
   const translateName=name=>nameMap.get(name)||name;
-  S.trip.name=to.trip;S.trip.dest=to.dest;S.trip.demoLang=locale;
+  const byName=obj=>Object.fromEntries(Object.entries(obj).map(([name,value])=>[translateName(name),value]));
+  if(S.trip.name===from.trip)S.trip.name=to.trip;
+  if(S.trip.dest===from.dest)S.trip.dest=to.dest;
+  S.trip.demoLang=locale;
   S.members.forEach(member=>{member.name=translateName(member.name)});
   S.groups.forEach(group=>{group.members=group.members.map(translateName)});
-  S.expenses.forEach((expense,index)=>{
-    if(from.expenses[index]===expense.name)expense.name=to.expenses[index];
-    expense.paidBy=translateName(expense.paidBy);
+  S.expenses.forEach(expense=>{
+    const index=Number(/^demo-(\d+)$/.exec(expense.id)?.[1])-1;
+    if(index>=0&&from.expenses[index]===expense.name)expense.name=to.expenses[index];
+    for(const field of ['paidBy','createdBy','created_by'])if(expense[field])expense[field]=translateName(expense[field]);
     expense.participants=expense.participants.map(translateName);
+    if(expense.splits)expense.splits=byName(expense.splits);
+    if(expense.pairReps)expense.pairReps=Object.fromEntries(Object.entries(expense.pairReps).map(([key,rep])=>
+      [key.split('\x1f').map(translateName).sort().join('\x1f'),translateName(rep)]));
+    for(const item of expense.items||[]){
+      if(item.assignedTo)item.assignedTo=translateName(item.assignedTo);
+      if(item.assignees)item.assignees=item.assignees.map(translateName);
+    }
   });
+  if(S.memberColors)S.memberColors=byName(S.memberColors);
+  for(const debt of S.settledDebts||[]){
+    for(const field of ['from','to','voidedBy'])if(debt[field])debt[field]=translateName(debt[field]);
+    for(const edit of debt.editLog||[])if(edit.by)edit.by=translateName(edit.by);
+    const snapshot=debt.paymentSnapshot;
+    if(snapshot){
+      if(snapshot.recordedBy)snapshot.recordedBy=translateName(snapshot.recordedBy);
+      for(const field of ['fromLabel','toLabel'])if(snapshot[field])snapshot[field]=snapshot[field].split(' + ').map(translateName).join(' + ');
+    }
+  }
   S.treasury.contributions.forEach(entry=>{entry.member=translateName(entry.member)});
+  if(S.treasury.holder)S.treasury.holder=translateName(S.treasury.holder);
   S.me=translateName(S.me);S.adminName=translateName(S.adminName);
   saveLocal();
 }
@@ -2453,11 +2577,15 @@ function renderDash(){
     myOwe=groupedDebts.filter(d=>d.fromInfo.key===myKey).map(d=>({...d,fromInfo:{key:rep,isGroup:false,members:[rep]}}));
     myOwed=groupedDebts.filter(d=>d.toInfo.key===myKey).map(d=>({...d,toInfo:{key:rep,isGroup:false,members:[rep]}}));
   } else if(myGrp){
-    // "Считать отдельно": берём суммарный долг пары и делим на кол-во участников
-    const groupedDebts=buildGroupedDebts(rawDebts);
-    const pairSize=myGrp.members.length;
-    myOwe=groupedDebts.filter(d=>d.fromInfo.key===myKey).map(d=>({...d,amount:Math.round(d.amount/pairSize*100)/100,fromInfo:{key:S.me,isGroup:false,members:[S.me]}}));
-    myOwed=groupedDebts.filter(d=>d.toInfo.key===myKey).map(d=>({...d,amount:Math.round(d.amount/pairSize*100)/100,toInfo:{key:S.me,isGroup:false,members:[S.me]}}));
+    // «Считать отдельно»: мой личный баланс по моим расходам, а не половина долга пары
+    // (раньше: Раф заплатил 10 € за Сёму → показывало «Сёма + Наталья → Вы 5 €»).
+    // Мои партнёры по паре считаются отдельно, остальные пары/семьи — одной строкой, как в общем списке.
+    const gk=name=>{const g=groupOf(name);return g&&g!==myGrp?'grp§'+g.members.slice().sort().join('§'):name};
+    const b2={};Object.entries(bal).forEach(([n,a])=>{const k=gk(n);b2[k]=(b2[k]||0)+a;});
+    const info=k=>k.startsWith('grp§')?{key:k,isGroup:true,members:k.slice(4).split('§')}:{key:k,isGroup:false,members:[k],label:k};
+    const tx=simplify(b2);
+    myOwe=tx.filter(d=>d.from===S.me).map(d=>({fromInfo:info(S.me),toInfo:info(d.to),amount:d.amount}));
+    myOwed=tx.filter(d=>d.to===S.me).map(d=>({fromInfo:info(d.from),toInfo:info(S.me),amount:d.amount}));
   } else {
     myOwe=rawDebts.filter(d=>d.from===S.me).map(d=>({fromInfo:{key:d.from,isGroup:false,members:[d.from]},toInfo:{key:d.to,isGroup:false,members:[d.to]},amount:d.amount}));
     myOwed=rawDebts.filter(d=>d.to===S.me).map(d=>({fromInfo:{key:d.from,isGroup:false,members:[d.from]},toInfo:{key:d.to,isGroup:false,members:[d.to]},amount:d.amount}));
@@ -2898,7 +3026,7 @@ function showExpDetail(id){
     <div style="margin-bottom:14px">
       <div class="sec-ttl" style="margin-bottom:8px">${t('modal_exp_detail_orders')}</div>
       <div class="card" style="padding:14px">
-        ${e.items.map(it=>`<div class="ritem">
+        ${expenseDisplayItems(e).map(it=>`<div class="ritem">
           <div style="flex:1;font-size:0.86rem">${escHtml(it.name)}</div>
           <div style="color:${(it.assignees&&it.assignees.length)?ac(it.assignees[0]):(it.assignedTo?ac(it.assignedTo):'var(--t2)')};font-size:0.76rem;font-weight:600">${(it.assignees&&it.assignees.length)?it.assignees.map(a=>escHtml(a)).join(', '):(it.assignedTo?escHtml(it.assignedTo):t('btn_select_all'))}</div>
           <div style="font-family:var(--mono);font-weight:600;font-size:0.86rem">${fm(it.price)}</div>
@@ -2983,34 +3111,35 @@ async function saveExpEdit(id){
   const date=document.getElementById('ed-date')?.value||e.date;
   if(!name){toast(t('toast_enter_name'));return;}
   if(!amount||amount<=0){toast(t('toast_enter_amount'));return;}
+  // Проверяем лимит до изменения любых полей расхода.
+  const deltaCents=Math.round(amount*100)-Math.round(e.amount*100);
+  if(e.fromTreasury&&deltaCents>0&&deltaCents>Math.round(S.treasury.total*100)-Math.round(S.treasury.spent*100)){
+    toast(t('toast_insufficient_funds'));return;
+  }
+  let nextPayer=e.paidBy;
   // Участники расхода из кассы тоже определяют, на кого списывается доля.
   if(!e.fromTreasury){
     const payerBtn=document.querySelector('#ed-payers [data-ed-payer].on');
-    if(payerBtn)e.paidBy=payerBtn.dataset.edPayer;
+    if(payerBtn)nextPayer=payerBtn.dataset.edPayer;
   }
   if(!e.fromTreasury||!e.splits||!Object.keys(e.splits).length){
     const participants=[...document.querySelectorAll('.ed-check:checked')].map(c=>c.value);
     if(!participants.length){toast(t('toast_select_participants'));return;}
+    // Состав участников изменился, а доли остались от старого состава (Glühwein: 6 человек, а 24 € делилось на 8 по 3 €).
+    // Пересчитываем доли заново для нового состава.
+    const oldSet=e.splits?(e.participants||[]).slice().sort().join('\x1f'):'';
+    if(e.splits&&Object.keys(e.splits).length&&oldSet!==participants.slice().sort().join('\x1f')){
+      const ns=typeof buildUnitSplits==='function'?buildUnitSplits(amount,participants,e.pairReps||{}):null;
+      if(ns)e.splits=ns;else delete e.splits;
+    }
     e.participants=participants;
   }
   e.date=date;
-  if(e.fromTreasury&&amount>e.amount&&(amount-e.amount)>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return;}
-  if(e.fromTreasury&&e.amount!==amount)S.treasury.spent=S.treasury.spent-e.amount+amount;
-  // Если у расхода есть персонализированные доли (e.splits из "Заказа"),
-  // и сумма изменилась — пропорционально пересчитываем доли, иначе они
-  // рассинхронизируются с новой суммой и баланс перестанет сходиться к нулю.
-  if(e.splits&&Object.keys(e.splits).length&&e.amount!==amount){
-    const oldTotal=Object.values(e.splits).reduce((s,v)=>s+v,0);
-    const scale=oldTotal>0?amount/oldTotal:0;
-    const keys=Object.keys(e.splits);
-    keys.forEach(k=>{e.splits[k]=Math.round(e.splits[k]*scale*100)/100;});
-    // Устраняем остаточную копейку округления — добавляем/вычитаем её у доли с наибольшим значением
-    const newTotal=Object.values(e.splits).reduce((s,v)=>s+v,0);
-    const residual=Math.round((amount-newTotal)*100)/100;
-    if(residual!==0&&keys.length){
-      const maxKey=keys.reduce((a,b)=>e.splits[a]>=e.splits[b]?a:b);
-      e.splits[maxKey]=Math.round((e.splits[maxKey]+residual)*100)/100;
-    }
+  e.paidBy=nextPayer;
+  if(e.fromTreasury)S.treasury.spent=(Math.round(S.treasury.spent*100)+deltaCents)/100;
+  if(deltaCents){
+    if(e.splits)e.splits=scaleExpenseParts(e.splits,amount);
+    if(e.items?.length)e.items=expenseItemsAtTotal(e.items,amount);
   }
   const previousAvatar=e.avatar||null;
   e.name=name;e.amount=amount;e.comment=comment;e.avatar=_expenseAvatarEditDraft;
@@ -3420,14 +3549,14 @@ async function saveExp(){
   const fromTreasury=rawPayer==='_treasury';
   // При оплате из кассы участники не нужны — все уже скинулись
   if(fromTreasury){
-    if(amt>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
+    if(Math.round(amt*100)>Math.round(S.treasury.total*100)-Math.round(S.treasury.spent*100)){toast(t('toast_insufficient_funds'));return}
     const participants=[...document.querySelectorAll('.ae-check:checked')].map(c=>c.value);
     const exp={id:uid(),name,amount:amt,comment,date,paidBy:'_treasury',createdBy:S.me||null,avatar:_expenseAvatarDraft,...money.metadata,
       participants:participants.length?participants:S.members.map(m=>m.name),
       fromTreasury:true,items:[]};
     S.expenses.push(exp);
     if(exp.avatar)queueExpenseAvatarSync(exp);
-    S.treasury.spent+=amt;
+    S.treasury.spent=_cvRound(S.treasury.spent+amt);
     saveLocal();closeModal('m-add-exp');renderAll();toast(t('toast_expense_saved_from_treasury'));
     rememberLocalExpenseAction(exp.id);notifyExpenseCreated(exp);
     if(typeof USE_SUPABASE!=='undefined'&&USE_SUPABASE){sbUpsertExpense(exp);setTimeout(sbSync,200);}
@@ -3451,8 +3580,7 @@ async function saveExp(){
     const keep=st.names.filter(n=>st.cents[n]>0);
     if(!keep.length){toast(t('toast_select_participants'));return}
     // сумма расхода в основной валюте может отличаться от введённой (расход в другой валюте) — пересчёт с точной копейкой
-    const baseC=Math.round(amt*100);let acc=0;exactSplits={};
-    keep.forEach((n,i)=>{const c=i===keep.length-1?baseC-acc:Math.round(st.cents[n]*baseC/st.total);acc+=c;exactSplits[n]=c/100;});
+    exactSplits=scaleExpenseParts(Object.fromEntries(keep.map(n=>[n,st.cents[n]/100])),amt);
     participants.length=0;keep.forEach(n=>participants.push(n));
   }
   const unitSplits=exactSplits||buildUnitSplits(amt,participants,pairReps);
@@ -3507,8 +3635,7 @@ function perShare(e){
 // та же приоритетность, что использует calcBal(): персонализированные
 // e.splits (из "Заказа") имеют приоритет над юнит-расчётом через unitsForExp.
 function shareForExp(e,name){
-  if(e.splits&&Object.prototype.hasOwnProperty.call(e.splits,name))return e.splits[name];
-  return perShare(e)*unitsForExp(e,name);
+  return expenseShareCents(e,name)/100;
 }
 // Доля расхода — не платёж и не погашение долга. Центы распределяются
 // детерминированно: сумма долей всегда равна сумме расхода, без потери цента
@@ -4621,6 +4748,7 @@ function openMyOrder(initialCur, initialManualRate) {
       proxyDate.id = 'mo-date'; proxyDate.type = 'hidden';
       moCurBox.before(proxyDate);
     }
+    proxyAmt.value = '';
     proxyDate.value = _moDate || today();
 
     SplitawayExpenseCurrency.open('mo', _moCur !== baseCur ? { originalCurrency: _moCur } : null);
@@ -4635,10 +4763,10 @@ function openMyOrder(initialCur, initialManualRate) {
       }
     }
     // Слушаем переключение кнопок валют внутри окна заказа
-    moCurBox.addEventListener('click', e => {
+    moCurBox.onclick = e => {
       const btn = e.target.closest('[data-exp-code]');
       if (btn) setMoCurrency(btn.dataset.expCode);
-    });
+    };
   }
 
   setMoCurrency(_moCur);
@@ -4944,35 +5072,21 @@ if(_saveMyOrderPending)return;
     }
 
     const fromTreasury=payer==='_treasury';
-    if(fromTreasury&&total>(S.treasury.total-S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
+    if(fromTreasury&&_moCents(total)>_moCents(S.treasury.total)-_moCents(S.treasury.spent)){toast(t('toast_insufficient_funds'));return}
 
     const rawSplits={};
     Object.entries(moPersonCents(_assigned)).forEach(([n,c])=>{rawSplits[n]=c/100;});
 
-    const splits={};
-    const ratio = origTotal > 0 ? (total / origTotal) : 1;
-    Object.entries(rawSplits).forEach(([n,val])=>{
-      splits[n] = Math.round(val * ratio * 100) / 100;
-    });
-
-    const splitsKeys=Object.keys(splits);
-    if(splitsKeys.length){
-      const splitsTotal=Object.values(splits).reduce((s,v)=>s+v,0);
-      const residual=Math.round((total-splitsTotal)*100)/100;
-      if(residual!==0){
-        const maxKey=splitsKeys.reduce((a,b)=>splits[a]>=splits[b]?a:b);
-        splits[maxKey]=Math.round((splits[maxKey]+residual)*100)/100;
-      }
-    }
-
+    const splits=scaleExpenseParts(rawSplits,total);
+    if(!splits){toast(t('toast_enter_amount'));return}
     const participants=Object.keys(splits);
     const exp={
       id:uid(),name,amount:total,...fxMeta,comment:'',date:_moDate||today(),
       paidBy:fromTreasury?'_treasury':payer,
       participants,splits,fromTreasury,createdBy:S.me||null,
-      items:_assigned.map(it=>({name:String(it.name).trim(),price:_moCents(it.price)/100,qty:it.qty||1,assignees:it.assignees}))
+      items:expenseItemsAtTotal(_assigned.map(it=>({name:String(it.name).trim(),price:_moCents(it.price)/100,qty:it.qty||1,assignees:it.assignees})),total)
     };
-    if(fromTreasury)S.treasury.spent+=total;
+    if(fromTreasury)S.treasury.spent=_cvRound(S.treasury.spent+total);
     S.expenses.push(exp);
     save();closeModal('m-my-order');renderAll();
     const parts=Object.entries(splits).map(([n,a])=>n+': '+fm(a)).join(', ');
@@ -7768,7 +7882,7 @@ function pickGender(hiddenId,btn,val){
 document.addEventListener('DOMContentLoaded', init);
 </script>
 <script src="js/receipt-ocr.js?v=1.0.25-112-team" defer></script>
-<script src="js/expense-currency.js?v=1.0.25-168-team" defer></script>
+<script src="js/expense-currency.js?v=1.0.25-169-qa" defer></script>
 <script src="js/splitaway-update.js?v=1.0.25-112-team" defer></script>
 </body>
 </html>

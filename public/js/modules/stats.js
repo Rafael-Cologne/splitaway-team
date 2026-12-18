@@ -155,7 +155,7 @@
         if (h) bars += `<path d="M${x},${H - bot} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${H - bot} Z" fill="var(--sx-bar)" opacity="${i === maxI ? 1 : .55}"/>`;
         bars += `<rect x="${x - gap / 2}" y="0" width="${bw + gap}" height="${H - bot}" fill="transparent" data-tip="${esc(dShort(d) + ' · ' + money(sums[i]))}"/>`;
         if (i % step === 0 || i === n - 1 && n <= 16) labels += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(dShort(d))}</text>`;
-        if (i === maxI && sums[i] > 0) bars += `<text class="lbl" x="${Math.min(W - 30, Math.max(30, x + bw / 2))}" y="${y - 5}" text-anchor="middle">${esc(money(sums[i], 0))}</text>`;
+        if (i === maxI && sums[i] > 0) bars += `<text class="lbl" x="${Math.min(W - 30, Math.max(30, x + bw / 2))}" y="${y - 5}" text-anchor="middle">${esc(money(sums[i]))}</text>`;
       });
       return `<div class="sx-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Расходы по дням">
         <line x1="0" x2="${W}" y1="${H - bot}" y2="${H - bot}" stroke="var(--sx-grid)" stroke-width="1"/>${bars}${labels}</svg><div class="sx-tip"></div></div>`;
@@ -172,7 +172,7 @@
         a += sweep;
       });
       return `<div class="sx-chart"><svg viewBox="0 0 132 132" role="img" aria-label="Расходы по категориям">${paths}
-        <text x="66" y="62" text-anchor="middle" style="font-size:10px">всего</text><text class="lbl" x="66" y="78" text-anchor="middle" style="font-size:12.5px">${esc(money(total, 0))}</text></svg><div class="sx-tip"></div></div>`;
+        <text x="66" y="62" text-anchor="middle" style="font-size:10px">всего</text><text class="lbl" x="66" y="78" text-anchor="middle" style="font-size:12.5px">${esc(money(total))}</text></svg><div class="sx-tip"></div></div>`;
     }
 
     function budgetSheet(screen) {
@@ -205,10 +205,11 @@
 
         // поездка в цифрах — данные других модулей
         const diary = ls('st_mod_diary_' + trip.id + '_entries') || [];
-        const photos = diary.reduce((s, e) => s + (e.media || []).filter(m => m.type === 'photo').length, 0);
+        const photos = diary.reduce((s, e) => s + (Array.isArray(e.photos) ? e.photos.filter(p => p.type !== 'video').length : (e.media || []).filter(m => m.type === 'photo').length), 0);
         const books = (ls('st_mod_bookings_' + trip.id + '_items') || []).length;
         const saved = (ls('st_mod_guide_' + trip.id + '_saved') || []).length;
-        const check = ls('st_mod_checklist_' + trip.id + '_items') || [];
+        const sections = ls('st_mod_checklist_' + trip.id + '_sections');
+        const check = Array.isArray(sections) ? sections.flatMap(section => section.items || []) : ls('st_mod_checklist_' + trip.id + '_items') || [];
         const curs = new Set([cur()]); list.forEach(e => { if (e.originalCurrency) curs.add(e.originalCurrency); });
         const nums = [
           ['calendar-days', tripDays, ui('дни поездки')],
@@ -282,14 +283,14 @@
 
           <div class="sx-h"><i data-lucide="pie-chart"></i>По категориям</div>
           <div class="sx-card sx-donut">${donut(parts, total)}
-            <div class="sx-leg">${parts.slice().sort((a, b) => b.sum - a.sum).map(p => `<div><i style="background:${p.color}"></i><span>${esc(ui(p.name))}</span><b>${esc(money(p.sum, 0))}</b><em>${Math.round(p.sum / total * 100)}%</em></div>`).join('')}</div></div>
+            <div class="sx-leg">${parts.slice().sort((a, b) => b.sum - a.sum).map(p => `<div><i style="background:${p.color}"></i><span>${esc(ui(p.name))}</span><b>${esc(money(p.sum))}</b><em>${Math.round(p.sum / total * 100)}%</em></div>`).join('')}</div></div>
 
           <div class="sx-h"><i data-lucide="users"></i>По участникам</div>
           <div class="sx-card">
             <div class="sx-mleg"><span><i style="background:var(--s1)"></i>Заплатил лично</span><span><i style="background:var(--s2)"></i>Потратил на себя</span></div>
             ${rows.map(r => `<div class="sx-mrow"><div class="sx-mname">${esc(r.p)}<small>${r.personalNet > 0 ? esc(ui('ему должны')) + ' ' + esc(money(r.personalNet)) : r.personalNet < 0 ? esc(ui('должен')) + ' ' + esc(money(-r.personalNet)) : esc(ui('в расчёте'))}</small></div>
-              <div class="sx-mbar"><div style="width:${r.paid / mMax * 70}%;background:var(--s1)"></div>${esc(money(r.paid, 0))}</div>
-              <div class="sx-mbar"><div style="width:${r.own / mMax * 70}%;background:var(--s2)"></div>${esc(money(r.own, 0))}</div></div>`).join('')}
+              <div class="sx-mbar"><div style="width:${r.paid / mMax * 70}%;background:var(--s1)"></div>${esc(money(r.paid))}</div>
+              <div class="sx-mbar"><div style="width:${r.own / mMax * 70}%;background:var(--s2)"></div>${esc(money(r.own))}</div></div>`).join('')}
             ${treasury ? `<div class="st-muted" style="margin-top:10px">${esc(ui('Из кассы оплачено'))} ${esc(money(treasury))}.</div>` : ''}
             <div class="st-muted" style="margin-top:8px;font-size:.76rem">«Потратил на себя» включает траты из кассы. Долг — только по личным платежам, без учёта возвратов. Точные расчёты в «Балансах».</div>
           </div>

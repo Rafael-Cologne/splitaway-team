@@ -352,18 +352,22 @@
   const detecting = {};
   function detectTripCC(trip) {
     if (!trip || tripCC(trip) || !online()) return Promise.resolve(tripCC(trip));
-    if (!detecting[trip.id]) detecting[trip.id] = (async () => {
+    const key = placeKey(trip);
+    if (detecting[trip.id]?.key === key) return detecting[trip.id].promise;
+    const request = { key };
+    detecting[trip.id] = request;
+    request.promise = (async () => {
       for (const q of [trip.dest || trip.name].filter(Boolean)) {
         try {
           const ctl = new AbortController(); setTimeout(() => ctl.abort(), 9000);
           const j = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&accept-language=ru&q=' + encodeURIComponent(q), { signal: ctl.signal })).json();
           const cc = j[0] && j[0].address && j[0].address.country_code;
-          if (cc) { const C = cc.toUpperCase(); try { localStorage.setItem('st_mod_translator_' + trip.id + '_ccTrip', JSON.stringify({ q: placeKey(trip), cc: C })); } catch (_) {} return C; }
+          if (cc && detecting[trip.id] === request && placeKey(trip) === key) { const C = cc.toUpperCase(); try { localStorage.setItem('st_mod_translator_' + trip.id + '_ccTrip', JSON.stringify({ q: placeKey(trip), cc: C })); } catch (_) {} return C; }
         } catch (_) {}
       }
-      delete detecting[trip.id]; return null;
-    })();
-    return detecting[trip.id];
+      return null;
+    })().finally(() => { if (detecting[trip.id] === request) delete detecting[trip.id]; });
+    return request.promise;
   }
   const myLang = () => { const a = String(document.documentElement.lang || 'ru').slice(0, 2); return L[a] ? a : 'ru'; };
   function tripLang(trip) {
@@ -711,7 +715,7 @@
               </div>
               ${voiceHint(foreign())}
               <div class="tl-input"><textarea id="tl-in" rows="1" placeholder="Введите текст или говорите…" maxlength="2000">${esc(S.text)}</textarea>
-                <button class="tl-mic" type="button" data-a="mic" aria-label="Сказать на «${esc(nm(S.a))}»"><i data-lucide="mic"></i></button></div>
+                <button class="tl-mic" type="button" data-a="mic" aria-label="${esc(window.STModuleUI.translate('Сказать на'))} «${esc(nm(S.a))}»"><i data-lucide="mic"></i></button></div>
               <div id="tl-out"></div>
             </div>
             <div class="tl-grid">

@@ -15,3 +15,11 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      # Only the local, network-isolated demo. Other E2E tests use a shared database.
+      - name: Проверка мобильного интерфейса на 10 языках
+        working-directory: e2e
+        env:
+          QA_BROWSER: chrome
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --no-package-lock
+          node node_modules/@playwright/test/cli.js test local-demo-language.spec.js --reporter=list

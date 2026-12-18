@@ -234,7 +234,7 @@
     const key = name => 'st_mod_' + moduleId + '_' + (hasTrip() ? S.trip.id : 'none') + '_' + name;
     return {
       get(name, fallback) { try { const v = localStorage.getItem(key(name)); return v == null ? fallback : JSON.parse(v); } catch (_) { return fallback; } },
-      set(name, value) { try { localStorage.setItem(key(name), JSON.stringify(value)); } catch (_) {} }
+      set(name, value) { try { localStorage.setItem(key(name), JSON.stringify(value)); return true; } catch (_) { return false; } }
     };
   }
 
