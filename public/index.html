@@ -41,37 +41,37 @@ window.applyTranslations=function(){};
 </script>
 <!-- i18n — 7 languages + currency list -->
 <script src="/js/i18n.js?v=1.0.25-168-team"></script>
-<script src="/js/module-ui-locales.js?v=1.0.25-163-team"></script>
+<script src="/js/module-ui-locales.js?v=1.0.25-169-qa"></script>
 <script src="/js/module-ui-i18n.js?v=1.0.25-140-team"></script>
 <script src="/js/trip-currency.js?v=1.0.25-112-team"></script>
 <script src="/js/currency-picker.js?v=1.0.25-168-team"></script>
 <script src="/js/balance-explain.js?v=1.0.25-168-team"></script>
 <script src="/js/currency-names.js?v=1.0.25-124-team"></script>
-<script src="/js/fx-calculator.js?v=1.0.25-112-team"></script>
+<script src="/js/fx-calculator.js?v=1.0.25-169-qa"></script>
 <script src="/js/archive-i18n.js?v=1.0.25-112-team"></script>
 <!-- Splitaway Team: новая главная страница (Travel Hub) -->
 <link rel="stylesheet" href="/css/hub.css?v=1.0.25-168-team">
 <script src="/js/services-config.js?v=1.0.25-160-team"></script>
 <script src="/js/hub-icons.js?v=1.0.25-112-team"></script>
-<script src="/js/place-photo.js?v=1.0.25-112-team"></script>
-<script src="/js/hub.js?v=1.0.25-168-team"></script>
+<script src="/js/place-photo.js?v=1.0.25-169-qa"></script>
+<script src="/js/hub.js?v=1.0.25-169-qa"></script>
 <script src="/js/personal-key.js?v=1.0.25-135-team" defer></script>
 <!-- Модули сервисов: у каждого свой файл и свой ответственный (см. js/modules/_template.js) -->
 <script src="/js/modules/route.js?v=1.0.25-135-team" defer></script>
-<script src="/js/modules/calendar.js?v=1.0.25-135-team" defer></script>
-<script src="/js/modules/bookings.js?v=1.0.25-163-team" defer></script>
-<script src="/js/modules/currency.js?v=1.0.25-141-team" defer></script>
+<script src="/js/modules/calendar.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/bookings.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/currency.js?v=1.0.25-169-qa" defer></script>
 <script src="/js/modules/guide.js?v=1.0.25-145-team" defer></script>
-<script src="/js/modules/translator.js?v=1.0.25-159-team" defer></script>
-<script src="/js/modules/weather.js?v=1.0.25-167-team" defer></script>
-<script src="/js/modules/checklist.js?v=1.0.25-160-team" defer></script>
+<script src="/js/modules/translator.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/weather.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/checklist.js?v=1.0.25-169-qa" defer></script>
 <script src="/js/modules/transport.js?v=1.0.25-112-team" defer></script>
 <script src="/js/modules/nearby.js?v=1.0.25-148-team" defer></script>
-<script src="/js/modules/stats.js?v=1.0.25-140-team" defer></script>
+<script src="/js/modules/stats.js?v=1.0.25-169-qa" defer></script>
 <script src="/js/modules/emergency.js?v=1.0.25-138-team" defer></script>
 <script src="/js/modules/offline.js?v=1.0.25-140-team" defer></script>
-<script src="/js/modules/diary.js?v=1.0.25-140-team" defer></script>
-<script src="/js/modules/assistant.js?v=1.0.25-136-team" defer></script>
+<script src="/js/modules/diary.js?v=1.0.25-169-qa" defer></script>
+<script src="/js/modules/assistant.js?v=1.0.25-169-qa" defer></script>
 <style>
 :root{
   --bg:#0a0a0f;--bg2:#111118;--bg3:#1c1c28;
@@ -550,7 +550,7 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
       <div class="iw"><label class="il" data-i18n="label_trip_name">Название поездки</label><input class="inp" id="ct-name"></div>
       <div class="iw"><label class="il" data-i18n="label_destination">Направление</label><input class="inp" id="ct-dest" data-i18n-attr="placeholder" data-i18n="placeholder_destination" placeholder="Город, страна" oninput="suggestTripCurrency();destHint(this)"><div class="dest-hint" id="ct-dest-hint" data-i18n="dest_emergency_hint">Укажите город или страну — «Экстренно» заранее сохранит номера, больницы, аптеки и посольства и покажет их даже без интернета.</div></div>
       <div class="iw"><label class="il" data-i18n="label_trip_dates_optional">Даты поездки (необязательно)</label><div style="display:flex;gap:8px"><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_start">Начало</span><input class="inp" id="ct-start" type="date"></label><label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="il" style="font-size:.7rem" data-i18n="label_date_end">Конец</span><input class="inp" id="ct-end" type="date"></label></div></div>
-      <div class="iw"><label class="il" for="ct-currency" data-i18n="primary_currency_label">Основная валюта</label><select class="inp" id="ct-currency" style="width:100%" required onchange="this.dataset.currencyManual='1'"></select></div>
+      <div class="iw"><label class="il" for="ct-currency" data-i18n="primary_currency_label">Основная валюта</label><select class="inp" id="ct-currency" style="width:100%" required onchange="this.dataset.currencyManual=this.value?'1':''"></select></div>
       <div class="iw"><label class="il" for="ct-secondary-currency" data-i18n="secondary_currency_label">Дополнительная валюта (необязательно)</label><select class="inp" id="ct-secondary-currency" style="width:100%"></select></div>
       <div class="iw"><label class="il" data-i18n="label_treasury_amount">Общая касса</label><input class="inp" id="ct-cash" type="text" inputmode="decimal" data-money placeholder="0" min="0"></div>
       <div class="iw">
@@ -1354,9 +1354,7 @@ function groupDisplayName(group,members){
 }
 // 1.0.22: точная доля участника в расходе — та же формула, что в calcBal()
 function exactShare(e,name){
-  if(e.splits&&Object.keys(e.splits).length)return Number(e.splits[name])||0;
-  if(!(e.participants||[]).includes(name))return 0;
-  return perShare(e)*unitsForExp(e,name);
+  return expenseShareCents(e,name)/100;
 }
 function owesYou(info){
   if(info&&info.isGroup&&(info.members||[]).length>1)return t('owes_you_pl');
@@ -1366,7 +1364,10 @@ function owes(name){return mg(name)==='f'?t('owes_f'):t('owes_m')}
 function paidVerb(name){return mg(name)==='f'?t('paid_f'):t('paid_m')}
 function memberRole(name){return mg(name)==='f'?t('role_f'):t('role_m')}
 function fm(n,currCode){
-  const sym=getCurrencySymbol(currCode);
+  const trip=typeof S==='undefined'?null:S.trip;
+  const base=trip?.currency,extra=trip?.secondaryCurrency;
+  const ambiguous=base&&extra&&base!==extra&&getCurrencySymbol(base)===getCurrencySymbol(extra);
+  const sym=ambiguous&&[base,extra].includes(currCode||base)?currCode||base:getCurrencySymbol(currCode);
   const val=(Math.round(n*100)/100).toLocaleString(fmtLocale(),{minimumFractionDigits:2,maximumFractionDigits:2});
   return val+' '+sym;
 }
@@ -1415,7 +1416,7 @@ function expenseViewAmounts(amount,expense){
   // без дополнительной валюты extra=undefined: без проверки extra сравнение undefined===undefined роняло экран «Расходы»
   const original=extra&&expense?.originalCurrency===extra&&expense.originalAmount!=null&&Number.isFinite(Number(expense.originalAmount))?fm(expense.originalAmount,extra):null;
   if(expenseViewCode()===extra&&rate)return {main:(original||amount===0?'':'≈ ')+ (original||fm(amount*rate,extra)),secondary:fm(amount,base)};
-  return {main:fm(amount,base),secondary:original||rate&&extra?`${amount===0?'':'≈ '}${fm(amount*rate,extra)}`:''};
+  return {main:fm(amount,base),secondary:original||(rate&&extra?`${amount===0?'':'≈ '}${fm(amount*rate,extra)}`:'')};
 }
 function expenseViewMarkup(amount,expense,showPlus=false){
   const shown=expenseViewAmounts(amount,expense);
@@ -1711,6 +1712,9 @@ function fmtLocale(){return LOCALE_MAP[typeof getLang==='function'?getLang():'ru
 function sanitizeMoneyText(raw,maxDecimals,outSep){
   // 1.0.25: «0000,55» → «0,55», «,5» → «0,5», одна запятая/точка, не больше maxDecimals знаков после неё
   let s=String(raw).replace(/[^0-9.,]/g,'');
+  // Pasted amounts such as 1.234,56 and 1,234.56. A lone separator is still a decimal.
+  if(/^\d{1,3}(?:[.]\d{3})+,\d+$/.test(s))s=s.replace(/\./g,'');
+  else if(/^\d{1,3}(?:,\d{3})+\.\d+$/.test(s))s=s.replace(/,/g,'');
   const i=s.search(/[.,]/);
   let int=i<0?s:s.slice(0,i),frac=i<0?null:s.slice(i+1).replace(/[.,]/g,'');
   int=int.replace(/^0+(?=\d)/,'').slice(0,9);
@@ -1870,7 +1874,7 @@ function renderFirstRunPreferences(){
 function suggestTripCurrency(){
   const destination=document.getElementById('ct-dest')?.value.trim();
   const picker=document.getElementById('ct-currency');
-  if(!destination||!picker||picker.dataset.currencyManual==='1')return;
+  if(!picker||picker.dataset.currencyManual==='1')return;
   const currency=countryCurrencyFor(destination);
   if(currency){
     picker.value=currency;
@@ -1884,20 +1888,26 @@ function suggestTripCurrency(){
 function countryCurrencyFor(destination){
   destination=String(destination||'').trim();
   if(!destination)return null;
-  const normalize=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/\s+/g,' ').trim();
-  const aliases={россия:'RU',рф:'RU',сербия:'RS',германия:'DE',франция:'FR',италия:'IT',испания:'ES',португалия:'PT',швейцария:'CH',великобритания:'GB',англия:'GB',сша:'US',оаэ:'AE',турция:'TR',чехия:'CZ',польша:'PL',венгрия:'HU',хорватия:'HR',румыния:'RO',болгария:'BG',греция:'GR',черногория:'ME',босния:'BA','босния и герцеговина':'BA',албания:'AL',грузия:'GE',армения:'AM',азербайджан:'AZ',казахстан:'KZ',узбекистан:'UZ',украина:'UA',беларусь:'BY',таиланд:'TH',вьетнам:'VN',китай:'CN',япония:'JP','южная корея':'KR',индия:'IN',индонезия:'ID',малайзия:'MY',сингапур:'SG',австралия:'AU',канада:'CA',мексика:'MX',бразилия:'BR',аргентина:'AR',египет:'EG',марокко:'MA',израиль:'IL','саудовская аравия':'SA',катар:'QA',норвегия:'NO',швеция:'SE',дания:'DK',исландия:'IS',кипр:'CY',мальта:'MT',косово:'XK',нидерланды:'NL',бельгия:'BE',австрия:'AT',финляндия:'FI',ирландия:'IE'};
+  const normalize=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const aliases={usa:'US','u.s.a.':'US','united states of america':'US',uk:'GB','u.k.':'GB',uae:'AE','u.a.e.':'AE',россия:'RU',рф:'RU',сербия:'RS',германия:'DE',франция:'FR',италия:'IT',испания:'ES',португалия:'PT',швейцария:'CH',великобритания:'GB',англия:'GB',сша:'US',оаэ:'AE',турция:'TR',чехия:'CZ',польша:'PL',венгрия:'HU',хорватия:'HR',румыния:'RO',болгария:'BG',греция:'GR',черногория:'ME',босния:'BA','босния и герцеговина':'BA',албания:'AL',грузия:'GE',армения:'AM',азербайджан:'AZ',казахстан:'KZ',узбекистан:'UZ',украина:'UA',беларусь:'BY',таиланд:'TH',вьетнам:'VN',китай:'CN',япония:'JP','южная корея':'KR',индия:'IN',индонезия:'ID',малайзия:'MY',сингапур:'SG',австралия:'AU',канада:'CA',мексика:'MX',бразилия:'BR',аргентина:'AR',египет:'EG',марокко:'MA',израиль:'IL','саудовская аравия':'SA',катар:'QA',норвегия:'NO',швеция:'SE',дания:'DK',исландия:'IS',кипр:'CY',мальта:'MT',косово:'XK',нидерланды:'NL',бельгия:'BE',австрия:'AT',финляндия:'FI',ирландия:'IE'};
   const countryCurrencies=window.TRIP_COUNTRY_CURRENCIES||{};
   let names=window._tripCountryNames;
   if(!names){
     names=new Map(Object.entries(aliases).map(([name,code])=>[normalize(name),code]));
-    for(const locale of ['ru','en','de','fr','es','it','pt','pl','tr']){
+    if(typeof Intl.DisplayNames==='function')for(const locale of ['ru','en','de','fr','es','it','pt','pl','tr','el']){
       const display=new Intl.DisplayNames([locale],{type:'region'});
       for(const code of Object.keys(countryCurrencies))names.set(normalize(display.of(code)),code);
     }
     window._tripCountryNames=names;
   }
-  const tokens=destination.split(/[,;،]/).map(normalize);
-  const country=tokens.map(token=>names.get(token)||(/^[a-z]{2}$/i.test(token)?token.toUpperCase():null)).find(code=>countryCurrencies[code]);
+  // Match a full country name (including commas) before interpreting city initials as ISO codes.
+  const tokens=destination.split(/[,;،]/).map(normalize).filter(Boolean);
+  let country;
+  for(let i=Math.max(0,tokens.length-4);i<tokens.length&&!country;i++){
+    country=names.get(tokens.slice(i).join(', '));
+  }
+  if(!country)country=tokens.slice().reverse().map(name=>names.get(name)).find(Boolean);
+  if(!country)country=tokens.slice().reverse().map(name=>name.toUpperCase()).find(code=>/^[A-Z]{2}$/.test(code)&&countryCurrencies[code]);
   const currency=countryCurrencies[country];
   return currency&&CURRENCIES.some(item=>item.code===currency)?currency:null;
 }
@@ -2255,9 +2265,9 @@ const DEMO_CONTENT={
 function openDemoTrip(){
   resetTripScopedState();
   const demo=DEMO_CONTENT[getLang()]||DEMO_CONTENT.en;
-  const names=demo.people;
+  const names=demo.people.slice();
   S.trip={id:DEMO_TRIPS.local.id,name:demo.trip,dest:demo.dest,currency:'EUR',demo:true,demoLang:getLang()};
-  S.members=names.map((name,index)=>({name,gender:index===1||index===3?'f':'m'}));
+  S.members=names.map((name,index)=>({name,demoIndex:index,gender:index===1||index===3?'f':'m'}));
   S.groups=[{id:'demo-pair',type:'couple',members:[names[2],names[3]]}];
   S.expenses=[
     {id:'demo-1',name:demo.expenses[0],amount:480,date:today(),paidBy:names[0],participants:names,fromTreasury:false},
@@ -2275,17 +2285,55 @@ function translateDemoTripContent(locale){
   const from=DEMO_CONTENT[S.trip.demoLang]||DEMO_CONTENT.ru;
   const to=DEMO_CONTENT[locale]||DEMO_CONTENT.en;
   if(from===to)return;
-  const nameMap=new Map(from.people.map((name,index)=>[name,to.people[index]]));
+  const nameMap=new Map();
+  // Older demos have no demoIndex. Mark their original members once, before translating.
+  const legacy=!S.members.some(member=>Number.isInteger(member.demoIndex));
+  for(const member of S.members){
+    if(legacy)member.demoIndex=from.people.indexOf(member.name);
+    const i=member.demoIndex;
+    if(i>=0&&from.people[i]===member.name)nameMap.set(member.name,to.people[i]);
+  }
+  // Never merge a demo participant with a user-created namesake.
+  const occupied=new Set(S.members.map(member=>member.name));
+  let changed;
+  do{
+    changed=false;
+    for(const [name,target] of nameMap){
+      if(occupied.has(target)&&!nameMap.has(target)){nameMap.delete(name);changed=true}
+    }
+  }while(changed);
   const translateName=name=>nameMap.get(name)||name;
-  S.trip.name=to.trip;S.trip.dest=to.dest;S.trip.demoLang=locale;
+  const byName=obj=>Object.fromEntries(Object.entries(obj).map(([name,value])=>[translateName(name),value]));
+  if(S.trip.name===from.trip)S.trip.name=to.trip;
+  if(S.trip.dest===from.dest)S.trip.dest=to.dest;
+  S.trip.demoLang=locale;
   S.members.forEach(member=>{member.name=translateName(member.name)});
   S.groups.forEach(group=>{group.members=group.members.map(translateName)});
-  S.expenses.forEach((expense,index)=>{
-    if(from.expenses[index]===expense.name)expense.name=to.expenses[index];
-    expense.paidBy=translateName(expense.paidBy);
+  S.expenses.forEach(expense=>{
+    const index=Number(/^demo-(\d+)$/.exec(expense.id)?.[1])-1;
+    if(index>=0&&from.expenses[index]===expense.name)expense.name=to.expenses[index];
+    for(const field of ['paidBy','createdBy','created_by'])if(expense[field])expense[field]=translateName(expense[field]);
     expense.participants=expense.participants.map(translateName);
+    if(expense.splits)expense.splits=byName(expense.splits);
+    if(expense.pairReps)expense.pairReps=Object.fromEntries(Object.entries(expense.pairReps).map(([key,rep])=>
+      [key.split('\x1f').map(translateName).sort().join('\x1f'),translateName(rep)]));
+    for(const item of expense.items||[]){
+      if(item.assignedTo)item.assignedTo=translateName(item.assignedTo);
+      if(item.assignees)item.assignees=item.assignees.map(translateName);
+    }
   });
+  if(S.memberColors)S.memberColors=byName(S.memberColors);
+  for(const debt of S.settledDebts||[]){
+    for(const field of ['from','to','voidedBy'])if(debt[field])debt[field]=translateName(debt[field]);
+    for(const edit of debt.editLog||[])if(edit.by)edit.by=translateName(edit.by);
+    const snapshot=debt.paymentSnapshot;
+    if(snapshot){
+      if(snapshot.recordedBy)snapshot.recordedBy=translateName(snapshot.recordedBy);
+      for(const field of ['fromLabel','toLabel'])if(snapshot[field])snapshot[field]=snapshot[field].split(' + ').map(translateName).join(' + ');
+    }
+  }
   S.treasury.contributions.forEach(entry=>{entry.member=translateName(entry.member)});
+  if(S.treasury.holder)S.treasury.holder=translateName(S.treasury.holder);
   S.me=translateName(S.me);S.adminName=translateName(S.adminName);
   saveLocal();
 }
@@ -4700,6 +4748,7 @@ function openMyOrder(initialCur, initialManualRate) {
       proxyDate.id = 'mo-date'; proxyDate.type = 'hidden';
       moCurBox.before(proxyDate);
     }
+    proxyAmt.value = '';
     proxyDate.value = _moDate || today();
 
     SplitawayExpenseCurrency.open('mo', _moCur !== baseCur ? { originalCurrency: _moCur } : null);
@@ -4714,10 +4763,10 @@ function openMyOrder(initialCur, initialManualRate) {
       }
     }
     // Слушаем переключение кнопок валют внутри окна заказа
-    moCurBox.addEventListener('click', e => {
+    moCurBox.onclick = e => {
       const btn = e.target.closest('[data-exp-code]');
       if (btn) setMoCurrency(btn.dataset.expCode);
-    });
+    };
   }
 
   setMoCurrency(_moCur);
@@ -7833,7 +7882,7 @@ function pickGender(hiddenId,btn,val){
 document.addEventListener('DOMContentLoaded', init);
 </script>
 <script src="js/receipt-ocr.js?v=1.0.25-112-team" defer></script>
-<script src="js/expense-currency.js?v=1.0.25-168-team" defer></script>
+<script src="js/expense-currency.js?v=1.0.25-169-qa" defer></script>
 <script src="js/splitaway-update.js?v=1.0.25-112-team" defer></script>
 </body>
 </html>

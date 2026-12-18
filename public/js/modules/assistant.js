@@ -18,6 +18,7 @@
   if (!window.STHub) return;
 
   const ID = 'assistant';
+  const ui = phrase => window.STModuleUI?.translate(phrase) || phrase;
   const IMG = '/img/assistant/';
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icons = el => { if (typeof initializeIcons === 'function') initializeIcons(el); };
@@ -110,6 +111,19 @@
   const CUR = [['EUR', U(/€|евро\w*|\beur\b|\beuro\b/i)], ['USD', U(/\$|доллар\w*|\busd\b/i)], ['RUB', U(/₽|руб\w*|\brub\b/i)], ['GBP', U(/£|фунт\w*|\bgbp\b/i)], ['CHF', U(/\bchf\b|франк\w*/i)],
     ['PLN', U(/zł|злот\w*|\bpln\b/i)], ['CZK', U(/kč|\bczk\b|крон\w*/i)], ['TRY', U(/₺|лир\w*|\btry\b/i)], ['UAH', U(/₴|гривн\w*|\buah\b/i)], ['GEL', U(/₾|лари\b|\bgel\b/i)]];
   function parseMoney(s) {
+    // Match the explicit ISO code first, including currencies without a unique symbol.
+    const number = '(?:\\d{1,3}(?:\\.\\d{3})+,\\d{1,2}|\\d{1,3}(?:,\\d{3})+\\.\\d{1,2}|\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)';
+    const codes = typeof CURRENCIES === 'undefined' ? CUR.map(([code]) => code) : CURRENCIES.map(c => c.code);
+    const tokenPattern = '(' + codes.join('|') + '|[€$£₽₺₴])';
+    const explicit = new RegExp('(?<![\\d.,])('+number+')\\s*'+tokenPattern+'(?!\\p{L})|(?<!\\p{L})'+tokenPattern+'\\s*('+number+')(?![\\d.,]\\d)', 'giu');
+    const symbols = {'€':'EUR','$':'USD','£':'GBP','₽':'RUB','₺':'TRY','₴':'UAH'};
+    for (const match of s.matchAll(explicit)) {
+      const token = (match[2] || match[3]).toUpperCase();
+      const code = symbols[token] || token;
+      const raw = (match[1] || match[4]).replace(/\s/g, '');
+      const amount = Number(raw.replace(/[.,](?=\d{3}(?:[.,]|$))/g,'').replace(',', '.'));
+      if (Number.isFinite(amount)) return {amount, cur:code, m:match[0]};
+    }
     const num = '(\\d{1,3}(?:[ \\u00a0]\\d{3})+|\\d+)(?:[.,](\\d{1,2}))?';
     const val = m => +(m[1].replace(/[  ]/g, '') + (m[2] ? '.' + m[2] : ''));
     for (const [code, re] of CUR) {
@@ -377,7 +391,7 @@
     const w = CUR_WORDS.find(x => U(x[0]).test(t)); if (w) return w[1];
     const m = /\b([A-Z]{3})\b/.exec(String(t).toUpperCase()); return m && curOk(m[1]) ? m[1] : null;
   }
-  const curName = c => { if (window.STCurrency) return STCurrency.name(c, 'ru'); try { return new Intl.DisplayNames(['ru'], { type: 'currency' }).of(c); } catch (_) { return c; } };
+  const curName = c => { if (window.STCurrency) return STCurrency.name(c); try { return new Intl.DisplayNames([window.STModuleUI?.locale() || 'ru'], { type: 'currency' }).of(c); } catch (_) { return c; } };
   function tripFacts(text, ctx) {
     const dest = destOf(text);
     const only = U(/\bтолько\s+(меня|я|мне|себя)\b|\bодин\b|\bодна\b/i).test(text);
@@ -654,14 +668,14 @@
           icons(body);
           body.querySelector('[data-a="back"]').addEventListener('click', () => ctx.close());
           body.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { const t = tiles.find(x => x[0] === b.dataset.k); mode = t[0]; openChat(null, t[4]); }));
-          body.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => openChat(b.dataset.ex)));
+          body.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => openChat(b.dataset.ex, null, true)));
           bindBar(body, v => openChat(v));
         }
       });
     }
 
     // ===== Чат =====
-    function openChat(firstText, ph) {
+    function openChat(firstText, ph, example = false) {
       scr = ctx.openScreen({
         id: 'ai-chat', title: ctx.title, onBack: home,
         render(body, screen) {
@@ -682,7 +696,7 @@
           if (ph) setTimeout(() => ta.focus(), 50);
         }
       });
-      if (firstText) send(firstText);
+      if (firstText) send(firstText, example);
     }
     const chatEl = () => document.getElementById('ai-chat');
     function scrollEnd() { const el = chatEl(); const last = el && el.lastElementChild; if (last && last.scrollIntoView) last.scrollIntoView({ block: 'end', behavior: 'smooth' }); }
@@ -700,8 +714,8 @@
     function say(text, html) { chat.push({ who: 'bot', t: nowTime(), text, html }); saveChat(); draw(); }
 
     // ---------- Сообщение пользователя ----------
-    async function send(text) {
-      chat.push({ who: 'me', t: nowTime(), text }); saveChat(); draw();
+    async function send(text, example = false) {
+      chat.push({ who: 'me', t: nowTime(), text: example ? ui(text) : text }); saveChat(); draw();
       const low = text.toLowerCase().trim();
       if (/^(привет|здравств|hi|hallo|hello)/.test(low) && low.length < 20) { say('Привет! Чем помочь? Например: «обед 36 € на двоих» или «экскурсия завтра в 10:00».'); return; }
       if (/что ты умеешь|помощь|help|как пользоваться/.test(low)) { help(); return; }
@@ -724,7 +738,7 @@
       const kind = detectKind(text, mode);
       mode = null;
       if (!kind) { askKind(text); return; }
-      await propose(text, kind);
+      await propose(text, kind, example);
     }
     // карточка поездки + вопрос о том, чего не хватает
     function pushTripCard(dr) {
@@ -756,7 +770,7 @@
     function askKind(text) {
       chat.push({ who: 'bot', t: nowTime(), card: { type: 'ask', src: text } }); saveChat(); draw();
     }
-    async function propose(text, kind) {
+    async function propose(text, kind, example = false) {
       if (kind === 'trip' || (kind === 'tripdates' && !trip)) {
         const dr = parse(text, 'trip', ctx);
         if (!dr.start && mem.range && (dr.useMem || kind === 'tripdates' || !trip)) { dr.start = mem.range.start; dr.end = mem.range.end; }
@@ -774,6 +788,7 @@
         return;
       }
       const dr = parse(text, kind, ctx);
+      if (dr && example && kind === 'expense') dr.name = ui(dr.name);
       if (kind === 'tripdates') {
         if (!dr.start && mem.range) { dr.start = mem.range.start; dr.end = mem.range.end; }
         if (!dr.start) { say('Напишите даты, например: «даты поездки с 23 по 27 ноября».'); return; }
@@ -798,7 +813,7 @@
     }
 
     // ---------- Карточки ----------
-    const F = (ic, label, val) => `<div class="ai-f"><i data-lucide="${ic}"></i>${label ? `<b>${esc(label)}:</b>` : ''}<span>${esc(val)}</span></div>`;
+    const F = (ic, label, val) => `<div class="ai-f"><i data-lucide="${ic}"></i>${label ? `<b>${esc(ui(label))}:</b>` : ''}<span>${esc(val)}</span></div>`;
     function cardHtml(m) {
       const c = m.card, dr = c.dr;
       const tail = c.state === 'done' ? `<div class="ai-done ok"><i data-lucide="circle-check"></i>Добавлено в «${esc(KIND[c.type].t)}»<button type="button" data-a="open">Открыть</button></div>`
@@ -840,15 +855,15 @@
       if (c.type === 'expense') {
         const members = ctx.members || [];
         const other = dr.cur && dr.cur !== cur;
-        const cat = expCat(dr.name);
+        const cat = expCat(dr.name === ui('Ужин') ? 'Ужин' : dr.name);
         return `<div class="ai-card-b"><p class="q">Добавить расход в поездку<br><b>«${esc(tripName)}»</b>?</p>
           ${F('', 'Название', dr.name).replace('<i data-lucide=""></i>', '')}
-          <div class="ai-f"><b>Сумма:</b><span>${dr.amount != null ? esc(fmtMoney(dr.amount, other ? dr.cur : cur)) : '<span style="color:#d93a3a">не указана</span>'}</span></div>
-          <div class="ai-f"><b>Категория:</b><span>${esc(cat[0])}</span><i data-lucide="${cat[1]}"></i></div>
-          <div class="ai-f"><b>Участники:</b><span>${dr.parts.length}${dr.parts.length && dr.parts.length < members.length ? ' — ' + esc(dr.parts.join(', ')) : dr.parts.length === members.length && members.length > 1 ? ' — все' : ''}</span></div>
-          <div class="ai-f"><b>Платил:</b><span>${esc(dr.payer || '—')}</span></div>
-          ${dr.date !== iso(new Date()) ? `<div class="ai-f"><b>Дата:</b><span>${esc(human(dr.date))}</span></div>` : ''}
-          ${other ? `<div class="ai-warn">Сумма в ${esc(dr.cur)}, а валюта поездки — ${esc(cur)}. Нажмите «Изменить» → «Открыть полную форму», там можно выбрать валюту с пересчётом.</div>` : ''}
+          <div class="ai-f"><b>${esc(ui('Сумма'))}:</b><span>${dr.amount != null ? esc(fmtMoney(dr.amount, other ? dr.cur : cur)) : '<span style="color:#d93a3a">не указана</span>'}</span></div>
+          <div class="ai-f"><b>${esc(ui('Категория'))}:</b><span>${esc(ui(cat[0]))}</span><i data-lucide="${cat[1]}"></i></div>
+          <div class="ai-f"><b>${esc(ui('Участники'))}:</b><span>${dr.parts.length}${dr.parts.length && dr.parts.length < members.length ? ' — ' + esc(dr.parts.join(', ')) : dr.parts.length === members.length && members.length > 1 ? ' — ' + esc(ui('все')) : ''}</span></div>
+          <div class="ai-f"><b>${esc(ui('Платил'))}:</b><span>${esc(dr.payer || '—')}</span></div>
+          ${dr.date !== iso(new Date()) ? `<div class="ai-f"><b>${esc(ui('Дата'))}:</b><span>${esc(human(dr.date))}</span></div>` : ''}
+          ${other ? `<div class="ai-warn">${esc(dr.cur)} → ${esc(cur)} · ${esc(ui('Сумма в другой валюте — откройте полную форму'))}</div>` : ''}
           ${dr.amount == null ? '<div class="ai-warn">Укажите сумму — нажмите «Изменить».</div>' : ''}
           <span class="ai-t">${esc(m.t)}</span></div>${acts('Добавить', `<button type="button" data-a="edit"><i data-lucide="pencil"></i>Изменить</button>`)}`;
       }
@@ -893,7 +908,7 @@
         const members = ctx.members || [];
         return `<p class="q"><b>Расход</b></p><div class="ai-ed">
           <label>Название<input data-f="name" value="${esc(dr.name)}"></label>
-          <div class="row"><label>Сумма, ${esc(cur)}<input data-f="amount" inputmode="decimal" value="${dr.amount != null ? esc(String(dr.amount).replace('.', ',')) : ''}"></label>
+          <div class="row"><label>${esc(ui('Сумма'))}, ${esc(dr.cur || cur)}<input data-f="amount" data-money inputmode="decimal" value="${dr.amount != null ? esc(String(dr.amount).replace('.', ',')) : ''}"></label>
           <label>Дата<input data-f="date" type="date" value="${esc(dr.date)}"></label></div>
           <label>Платил<select data-f="payer">${members.map(x => `<option ${x.name === dr.payer ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
           <label>Участники</label><div class="ai-chips">${members.map(x => `<button class="ai-chip${dr.parts.includes(x.name) ? ' on' : ''}" type="button" data-p="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>
@@ -928,7 +943,7 @@
       const readEdit = () => {
         el.querySelectorAll('[data-f]').forEach(inp => {
           const f = inp.dataset.f; let v = inp.value;
-          if (f === 'amount') { v = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); c.dr.amount = isFinite(v) && v > 0 ? v : null; c.dr.cur = null; }
+          if (f === 'amount') { v = String(v).trim().replace(',', '.'); c.dr.amount = /^\d{1,9}(?:\.\d{0,2})?$/.test(v) && +v > 0 ? +v : null; }
           else c.dr[f] = f === 'date' && !v ? c.dr.date : v;
         });
         if (c.type === 'calendar') c.dr.dateGuessed = false;
@@ -981,7 +996,15 @@
         try {
           openAddExp();
           const set = (id, v) => { const el = document.getElementById(id); if (el) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
-          set('ae-name', dr.name); if (dr.amount != null) set('ae-amt', String(dr.amount).replace('.', ',')); set('ae-date', dr.date);
+          set('ae-name', dr.name);
+          set('ae-date', dr.date);
+          document.getElementById('ae-date').dispatchEvent(new Event('change', { bubbles: true }));
+          const button = [...document.querySelectorAll('#ae-currency-controls [data-exp-code]')].find(el => el.dataset.expCode === dr.cur);
+          if (button) button.click();
+          if (dr.cur && dr.cur !== cur && !button) {
+            // Do not prefill a foreign amount in an unrelated base currency.
+            ctx.toast(ui('Добавьте {code} в настройках поездки или введите сумму в основной валюте.').replace('{code}', dr.cur));
+          } else if (dr.amount != null) set('ae-amt', String(dr.amount));
           document.querySelectorAll('.ae-check').forEach(cb => { cb.checked = dr.parts.includes(cb.value); cb.dispatchEvent(new Event('change', { bubbles: true })); });
           const payer = document.querySelector('.wp[data-payer="' + (window.CSS && CSS.escape ? CSS.escape(dr.payer) : dr.payer) + '"]'); if (payer) payer.click();
         } catch (_) {}
