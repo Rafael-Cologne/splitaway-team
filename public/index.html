@@ -7122,10 +7122,14 @@ function hasProtectedActiveUi(){
   if(_settlePending||_sbSyncing||_activeReceiptAbort)return true;
   // Защищённый modal открыт
   if(_PROTECTED_MODALS.some(id=>document.getElementById(id)?.classList.contains('open')))return true;
-  // Форма расхода имеет несохранённый ввод
-  const nameEl=document.getElementById('ae-name');
-  const amtEl=document.getElementById('ae-amount');
-  if((nameEl&&nameEl.value.trim())||(amtEl&&amtEl.value.trim()))return true;
+  // Форма расхода с несохранённым вводом защищена, только пока она открыта.
+  // После «Сохранить» поля не очищаются (их очищает openAddExp), поэтому без проверки «открыта»
+  // экран навсегда считался занятым и не показывал изменения других участников до перезагрузки.
+  if(document.getElementById('m-add-exp')?.classList.contains('open')){
+    const nameEl=document.getElementById('ae-name');
+    const amtEl=document.getElementById('ae-amt');
+    if((nameEl&&nameEl.value.trim())||(amtEl&&amtEl.value.trim()))return true;
+  }
   return false;
 }
 
