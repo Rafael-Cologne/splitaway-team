@@ -6,7 +6,6 @@ const eur = v => new RegExp(v.replace(/[+]/g, '\\+') + '\\s?€');
 async function boris(browser, link) {
   const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'ru-RU', serviceWorkers: 'block' });
   const q = await ctx.newPage();
-  q.__log = []; q.on('console', m => { const t = m.text(); if (/\[RT\]|\[SB\]|signal/i.test(t)) q.__log.push(new Date().toISOString().slice(11, 19) + ' ' + t.slice(0, 140)); });
   await q.addLocatorHandler(q.getByText('Ваш личный кабинет создан'), async () => { await q.locator('.pk-ov').getByRole('button', { name: 'Готово' }).click(); });
   await q.route(/frankfurter|\/api\/fx\/rate|functions\/fx-rate/, r => r.fulfill({ status: 503, json: {} }));
   if (process.env.LOCAL_BUILD) { // та же подмена файлов, что в openApp (проверка ветки до деплоя)
@@ -45,16 +44,8 @@ test.describe('Два телефона в одной поездке', () => {
     // у Бориса остаётся только долг Веры (20 €)
     // в базе оплата есть?
     await expect.poll(async () => ((await loadTripFromDb(page, trip)).treasury?.settled_debts || []).length, { timeout: 15_000, message: 'оплата Ани не сохранилась в базе' }).toBe(1);
-    const mark = new Date().toISOString().slice(11, 19); console.log('ОПЛАТА СОХРАНЕНА В', mark);
-    const borisBefore = await q.locator('#d-mybal-summary').innerText();
-    await q.waitForTimeout(20_000);
-    const borisAfter20s = await q.locator('#d-mybal-summary').innerText();
-    await q.reload(); await q.evaluate(() => window.STHub && STHub.openExpenses && STHub.openExpenses());
-    await expect(q.locator('#d-mybal-summary')).toBeVisible({ timeout: 15_000 });
-    const borisAfterReload = await q.locator('#d-mybal-summary').innerText();
-    console.log(q.__log.join('\n'));
-    console.log('БОРИС: сразу', borisBefore, '| через 20 с', borisAfter20s, '| после перезагрузки', borisAfterReload);
-    expect(borisAfter20s, 'оплата Ани не дошла до Бориса за 20 с без перезагрузки (в базе она есть)').toMatch(eur('+20,00'));
+    // Борис ничего не нажимает: оплата должна прийти сама (realtime или опрос сервера ~20 с)
+    await expect(q.locator('#d-mybal-summary'), 'оплата Ани не дошла до Бориса без перезагрузки (в базе она есть)').toHaveText(eur('+20,00'), { timeout: 30_000 });
     await ctx.close();
   });
 

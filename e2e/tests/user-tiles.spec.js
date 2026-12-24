@@ -36,7 +36,9 @@ test('все плитки открываются без ошибок и без �
     }
   } finally {
     fs.writeFileSync(testInfo.outputPath('tiles-report.json'), JSON.stringify({ report, errs }, null, 1));
-    console.log(JSON.stringify({ report, errs }, null, 1));
     await deleteTrip(trip, testInfo.project.use.baseURL);
   }
+  expect(errs, 'ошибки JavaScript при открытии плиток').toEqual([]);
+  const bad = report.filter(r => !r.opened || r.overflowX > 1 || r.stuck).map(r => r.tile + ': ' + (r.note || (r.overflowX > 1 ? 'шире экрана на ' + r.overflowX + ' px' : '«' + r.stuck + '»')));
+  expect(bad, 'плитки не открылись, шире экрана или показывают undefined/NaN').toEqual([]);
 });

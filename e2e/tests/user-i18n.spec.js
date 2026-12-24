@@ -48,8 +48,9 @@ for (const [lang, btnName] of Object.entries(LANGS)) {
       }
     } finally {
       fs.writeFileSync(testInfo.outputPath(`i18n-${lang}.json`), JSON.stringify({ found, errs }, null, 1));
-      console.log(`== ${lang}: ${found.length} строк с русским текстом, JS-ошибок ${errs.length}\n` + found.slice(0, 40).join('\n') + (errs.length ? '\nJS: ' + errs.join(' | ') : ''));
       await deleteTrip(trip, baseURL);
     }
+    expect(errs, 'ошибки JavaScript').toEqual([]);
+    expect(found, `русский текст без перевода (${lang}), полный список — i18n-${lang}.json в отчёте`).toEqual([]);
   });
 }

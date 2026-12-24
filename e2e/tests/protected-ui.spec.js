@@ -6,7 +6,6 @@ test('после сохранения расхода экран не счита�
   try {
     await addExpense(page, { title: 'Такси', amount: 60, payer: 'Аня' });
     const st = await page.evaluate(() => ({ name: document.getElementById('ae-name').value, amtFieldExists: !!document.getElementById('ae-amount'), protected: hasProtectedActiveUi() }));
-    console.log('STATE', JSON.stringify(st));
     expect(st.protected, `форма закрыта, но в поле «Название» осталось «${st.name}» → hasProtectedActiveUi() = true, обновления от других участников не показываются`).toBe(false);
   } finally { await deleteTrip(trip, baseURL); }
 });
