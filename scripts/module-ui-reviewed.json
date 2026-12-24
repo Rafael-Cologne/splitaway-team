@@ -1,4 +1,70 @@
 {
+  "Сохранено для работы без интернета": {
+    "en": "Saved for offline use", "de": "Für die Nutzung ohne Internet gespeichert", "fr": "Enregistré pour une utilisation hors ligne", "it": "Salvato per l’uso offline", "es": "Guardado para usar sin internet", "pt": "Guardado para usar sem internet", "pl": "Zapisano do użytku bez internetu", "el": "Αποθηκεύτηκε για χρήση χωρίς internet", "tr": "İnternetsiz kullanım için kaydedildi"
+  },
+  "Расстояние — от центра города": {
+    "en": "Distance is from the city centre", "de": "Entfernung ab Stadtzentrum", "fr": "Distance depuis le centre-ville", "it": "Distanza dal centro città", "es": "Distancia desde el centro de la ciudad", "pt": "Distância a partir do centro da cidade", "pl": "Odległość od centrum miasta", "el": "Απόσταση από το κέντρο της πόλης", "tr": "Mesafe şehir merkezinden"
+  },
+  "Укажите город или страну поездки в её настройках — тогда номера, больницы, аптеки и посольства сохранятся для работы без интернета.": {
+    "en": "Add the trip’s city or country in its settings — emergency numbers, hospitals, pharmacies and embassies will then be saved for offline use.", "de": "Tragen Sie Stadt oder Land der Reise in den Einstellungen ein – dann werden Notrufnummern, Krankenhäuser, Apotheken und Botschaften für die Nutzung ohne Internet gespeichert.", "fr": "Indiquez la ville ou le pays du voyage dans ses paramètres : numéros d’urgence, hôpitaux, pharmacies et ambassades seront alors enregistrés pour une utilisation hors ligne.", "it": "Indica la città o il paese del viaggio nelle sue impostazioni: numeri di emergenza, ospedali, farmacie e ambasciate verranno salvati per l’uso offline.", "es": "Indica la ciudad o el país del viaje en sus ajustes: así los números de emergencia, hospitales, farmacias y embajadas se guardarán para usarlos sin internet.", "pt": "Indique a cidade ou o país da viagem nas definições: números de emergência, hospitais, farmácias e embaixadas serão guardados para usar sem internet.", "pl": "Podaj miasto lub kraj podróży w jej ustawieniach — numery alarmowe, szpitale, apteki i ambasady zostaną zapisane do użytku bez internetu.", "el": "Προσθέστε την πόλη ή τη χώρα του ταξιδιού στις ρυθμίσεις του — οι αριθμοί έκτακτης ανάγκης, τα νοσοκομεία, τα φαρμακεία και οι πρεσβείες θα αποθηκευτούν για χρήση χωρίς internet.", "tr": "Gezinin şehrini veya ülkesini ayarlarından ekleyin — acil numaralar, hastaneler, eczaneler ve büyükelçilikler internetsiz kullanım için kaydedilir."
+  },
+  "Добавьте {code} в настройках поездки или введите сумму в основной валюте.": {
+    "en": "Add {code} in trip settings or enter the amount in the base currency.", "de": "Füge {code} in den Reiseeinstellungen hinzu oder gib den Betrag in der Hauptwährung ein.", "fr": "Ajoutez {code} dans les paramètres du voyage ou saisissez le montant en devise principale.", "it": "Aggiungi {code} nelle impostazioni del viaggio o inserisci l’importo nella valuta principale.", "es": "Añade {code} en los ajustes del viaje o introduce el importe en la moneda principal.", "pt": "Adicione {code} nas definições da viagem ou introduza o montante na moeda principal.", "pl": "Dodaj {code} w ustawieniach podróży lub podaj kwotę w walucie głównej.", "el": "Προσθέστε το νόμισμα {code} στις ρυθμίσεις ταξιδιού ή καταχωρίστε το ποσό στο βασικό νόμισμα.", "tr": "Seyahat ayarlarına {code} ekleyin veya tutarı ana para biriminde girin."
+  },
+  "Удалить раздел вместе с пунктами": {
+    "en": "Delete section and its items", "de": "Abschnitt mit allen Einträgen löschen", "fr": "Supprimer la section et ses éléments", "it": "Elimina la sezione e le sue voci", "es": "Eliminar sección y sus elementos", "pt": "Eliminar a secção e os respetivos itens", "pl": "Usuń sekcję wraz z pozycjami", "el": "Διαγραφή ενότητας και στοιχείων", "tr": "Bölümü ve öğelerini sil"
+  },
+  "Ужин": {
+    "en": "Dinner", "de": "Abendessen", "fr": "Dîner", "it": "Cena", "es": "Cena", "pt": "Jantar", "pl": "Kolacja", "el": "Δείπνο", "tr": "Akşam yemeği"
+  },
+  "Категория": {
+    "en": "Category", "de": "Kategorie", "fr": "Catégorie", "it": "Categoria", "es": "Categoría", "pt": "Categoria", "pl": "Kategoria", "el": "Κατηγορία", "tr": "Kategori"
+  },
+  "Питание": {
+    "en": "Food", "de": "Verpflegung", "fr": "Repas", "it": "Pasti", "es": "Comida", "pt": "Alimentação", "pl": "Wyżywienie", "el": "Φαγητό", "tr": "Yemek"
+  },
+  "все": {
+    "en": "everyone", "de": "alle", "fr": "tout le monde", "it": "tutti", "es": "todos", "pt": "todos", "pl": "wszyscy", "el": "όλοι", "tr": "herkes"
+  },
+  "Открыть раздел": {
+    "en": "Open section", "de": "Abschnitt öffnen", "fr": "Ouvrir la section", "it": "Apri sezione", "es": "Abrir sección", "pt": "Abrir secção", "pl": "Otwórz sekcję", "el": "Άνοιγμα ενότητας", "tr": "Bölümü aç"
+  },
+  "Изменить название раздела": {
+    "en": "Rename section", "de": "Abschnitt umbenennen", "fr": "Renommer la section", "it": "Rinomina sezione", "es": "Cambiar nombre de sección", "pt": "Mudar o nome da secção", "pl": "Zmień nazwę sekcji", "el": "Μετονομασία ενότητας", "tr": "Bölümü yeniden adlandır"
+  },
+  "Удалить раздел": {
+    "en": "Delete section", "de": "Abschnitt löschen", "fr": "Supprimer la section", "it": "Elimina sezione", "es": "Eliminar sección", "pt": "Eliminar secção", "pl": "Usuń sekcję", "el": "Διαγραφή ενότητας", "tr": "Bölümü sil"
+  },
+  "Изменить пункт": {
+    "en": "Edit item", "de": "Eintrag bearbeiten", "fr": "Modifier l’élément", "it": "Modifica voce", "es": "Editar elemento", "pt": "Editar item", "pl": "Edytuj pozycję", "el": "Επεξεργασία στοιχείου", "tr": "Öğeyi düzenle"
+  },
+  "Сказать на": {
+    "en": "Speak in", "de": "Sprechen auf", "fr": "Parler en", "it": "Parla in", "es": "Hablar en", "pt": "Falar em", "pl": "Mów w języku", "el": "Μιλήστε στα", "tr": "Konuşma dili"
+  },
+  "Мы были здесь": {
+    "en": "We visited", "de": "Wir waren hier", "fr": "Nous avons visité", "it": "Abbiamo visitato", "es": "Visitamos", "pt": "Visitámos", "pl": "Odwiedziliśmy", "el": "Επισκεφθήκαμε", "tr": "Ziyaret ettiğimiz yer"
+  },
+  "На фото": {
+    "en": "In the photos", "de": "Auf den Fotos", "fr": "Sur les photos", "it": "Nelle foto", "es": "En las fotos", "pt": "Nas fotografias", "pl": "Na zdjęciach", "el": "Στις φωτογραφίες", "tr": "Fotoğraflarda"
+  },
+  "Мы побывали": {
+    "en": "Places we visited", "de": "Besuchte Orte", "fr": "Lieux visités", "it": "Luoghi visitati", "es": "Lugares visitados", "pt": "Locais visitados", "pl": "Odwiedzone miejsca", "el": "Μέρη που επισκεφθήκαμε", "tr": "Ziyaret ettiğimiz yerler"
+  },
+  "Отмеченные в дневнике расходы": {
+    "en": "Expenses in the diary", "de": "Ausgaben im Tagebuch", "fr": "Dépenses du journal", "it": "Spese nel diario", "es": "Gastos del diario", "pt": "Despesas do diário", "pl": "Wydatki w dzienniku", "el": "Έξοδα ημερολογίου", "tr": "Günlükteki harcamalar"
+  },
+  "Не удалось сохранить дневник. Проверьте свободное место и повторите.": {
+    "en": "Could not save the diary. Check available storage and try again.", "de": "Tagebuch konnte nicht gespeichert werden. Prüfe den freien Speicher und versuche es erneut.", "fr": "Enregistrement impossible. Vérifiez l’espace disponible et réessayez.", "it": "Impossibile salvare il diario. Controlla lo spazio disponibile e riprova.", "es": "No se pudo guardar el diario. Comprueba el espacio disponible e inténtalo de nuevo.", "pt": "Não foi possível guardar o diário. Verifique o espaço disponível e tente novamente.", "pl": "Nie udało się zapisać dziennika. Sprawdź wolne miejsce i spróbuj ponownie.", "el": "Αποτυχία αποθήκευσης ημερολογίου. Ελέγξτε τον διαθέσιμο χώρο και δοκιμάστε ξανά.", "tr": "Günlük kaydedilemedi. Boş alanı kontrol edip tekrar deneyin."
+  },
+  "ему должны": {
+    "en": "is owed", "de": "bekommt zurück", "fr": "à recevoir", "it": "da ricevere", "es": "por cobrar", "pt": "a receber", "pl": "do otrzymania", "el": "να λάβει", "tr": "alacaklı"
+  },
+  "должен": {
+    "en": "owes", "de": "schuldet", "fr": "à payer", "it": "da pagare", "es": "debe", "pt": "a pagar", "pl": "do zapłaty", "el": "οφείλει", "tr": "borçlu"
+  },
+  "в расчёте": {
+    "en": "settled up", "de": "ausgeglichen", "fr": "solde nul", "it": "saldo in pari", "es": "saldo saldado", "pt": "saldo liquidado", "pl": "rozliczono", "el": "εξοφλήθηκε", "tr": "hesap kapandı"
+  },
   "Очистить переписку": {
     "en": "Clear chat", "de": "Chatverlauf löschen", "fr": "Effacer la conversation", "it": "Cancella la chat", "es": "Borrar conversación", "pt": "Limpar conversa", "pl": "Wyczyść rozmowę", "el": "Διαγραφή συνομιλίας", "tr": "Sohbeti temizle"
   },

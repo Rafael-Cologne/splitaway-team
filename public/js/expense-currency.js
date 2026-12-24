@@ -67,6 +67,9 @@
   }
   async function load(prefix,force=false){
     const s=states[prefix];if(!s||s.manual)return;
+    // Invalidate pending responses even if the new date is cached or invalid.
+    const request=++s.request;
+    s.loading=false;s.cached=false;s.error=null;s.rate=null;
     const target=other(s.code);if(!target)return;
     const date=document.getElementById(prefix+'-date')?.value||localToday();
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>localToday()){
@@ -76,7 +79,7 @@
     if(cached&&!force&&(date<localToday()||Date.now()-cached.savedAt<86400000)){
       s.rate=cached;s.cached=true;s.error=null;paint(prefix);return;
     }
-    const request=++s.request;s.loading=true;s.error=null;paint(prefix);
+    s.loading=true;paint(prefix);
     try{
       const rate=await historicalRate(s.code,target,date);
       if(states[prefix]!==s||request!==s.request)return;
@@ -94,7 +97,7 @@
     panel.hidden=!target;if(panel.hidden)return;
     const amountId = prefix === 'ae' ? 'ae-amt' : prefix === 'mo' ? 'mo-amount' : 'ed-amount';
     const amount = document.getElementById(amountId)?.value || '';
-    const converted=s.rate&&amount?SplitawayFx.convertMinor(amount,String(s.rate.rate),s.code,target):null;
+    const converted=s.rate&&amount?SplitawayFx.convertMinor(amount,s.rate.rate,s.code,target,2):null;
     const result=root.querySelector('[data-exp-result]');
     result.textContent=converted?'≈ '+money(converted.minor/10**converted.digits,target):'';
     const info=root.querySelector('[data-exp-info]');
@@ -139,7 +142,8 @@
     for(const currency of tripCodes()){
       const button=document.createElement('button');button.type='button';button.dataset.expCode=currency;
       button.textContent=(typeof currencyFlag==='function'?currencyFlag(currency)+' ':'')+currency;
-      button.onclick=()=>{s.code=currency;s.rate=null;s.error=null;s.manual=false;++s.request;
+      button.onclick=()=>{if(s.code===currency)return;
+        s.code=currency;s.rate=null;s.error=null;s.manual=false;s.loading=false;++s.request;
         if(prefix==='ae')remember(currency);paint(prefix);load(prefix);if(prefix==='ae'&&typeof updateExactStatus==='function')updateExactStatus()};
       switcher.append(button);
     }
@@ -160,6 +164,7 @@
     panel.querySelector('[data-exp-manual]').onchange=event=>{s.manual=event.target.checked;++s.request;s.loading=false; // the pending rate request is abandoned: it must not leave the form in «loading» forever
       const field=panel.querySelector('[data-exp-rate]');
       if(s.manual){
+        s.error=null;s.cached=false;
         s.marketPerBase=s.rate?perBase(s.code,s.rate.rate):null;
         field.value=s.marketPerBase?plain(s.marketPerBase):'';field.dataset.touched='1';
         const shown=Number(field.value);
@@ -178,7 +183,11 @@
     const amountId = prefix === 'ae' ? 'ae-amt' : prefix === 'mo' ? 'mo-amount' : 'ed-amount';
     document.getElementById(amountId)?.addEventListener('input', () => paint(prefix), { signal: controllerFor(prefix).signal });
     document.getElementById(prefix+'-date')?.addEventListener('change',()=>{
-      if(prefix==='ed'&&s.original){paint(prefix);return}
+      if(prefix==='ed'&&s.original?.rate&&s.original.code===s.code&&s.rate?.rate===s.original.rate){paint(prefix);return}
+      if(s.manual){
+        if(s.rate)s.rate.asOf=document.getElementById(prefix+'-date')?.value||'';
+        paint(prefix);return;
+      }
       s.rate=null;load(prefix);
     },{signal:controllerFor(prefix).signal});
     paint(prefix);
@@ -191,7 +200,7 @@
     const amountId = prefix === 'ae' ? 'ae-amt' : prefix === 'mo' ? 'mo-amount' : 'ed-amount';
     const s = states[prefix], raw = String(document.getElementById(amountId)?.value || '').trim().replace(',', '.');
     const originalAmount=Number(raw);
-    if(!s||!Number.isFinite(originalAmount)||originalAmount<=0)return null;
+    if(!s||!/^\d{1,9}(?:\.\d{0,2})?$/.test(raw)||originalAmount<=0)return null;
     if(s.original?.legacy&&s.code===base()&&originalAmount===s.original.baseAmount)return {amount:s.original.baseAmount,metadata:{}};
     if(s.original&&s.original.amount===originalAmount&&s.original.code===s.code&&s.original.rate&&
        s.original.rate===s.rate?.rate){
@@ -201,11 +210,14 @@
     if(s.code===base())return {amount:originalAmount,metadata:{originalAmount,originalCurrency:s.code,
       baseCurrency:base(),fxRate:1,fxRateDate:null,fxRateSource:'same currency',fxRateManual:false}};
     if(s.loading||!s.rate||!Number.isFinite(s.rate.rate)||s.rate.rate<=0)return null;
-    const converted=SplitawayFx.convertMinor(raw,String(s.rate.rate),s.code,base());if(!converted)return null;
+    // The expense ledger stores cents, including for three-decimal target currencies.
+    const converted=SplitawayFx.convertMinor(String(originalAmount),s.rate.rate,s.code,base(),2);
+    if(!converted||!converted.minor)return null;
     return {amount:converted.minor/10**converted.digits,metadata:{originalAmount,originalCurrency:s.code,
       baseCurrency:base(),fxRate:s.rate.rate,fxRateDate:s.rate.asOf,fxRateSource:s.rate.source,fxRateManual:s.manual}};
   }
   async function backendReady(){
+    if(S.trip&&S.me&&typeof isDemoTrip==='function'&&isDemoTrip(S.trip.id))return true;
     if(S.trip&&S.me&&!getMemberKey()&&typeof ensureMemberKey==='function'){
       if(typeof _mkeyAsked==='boolean')_mkeyAsked=false;
       await ensureMemberKey();

@@ -438,7 +438,7 @@
         } else if (b.cat === 'transport') {
           const car = /авто|машин|car|miet/i.test(b.title || '') || /sixt|europcar|hertz|avis|goldcar|enterprise/i.test(b.provider || '');
           ev('_a', { type: 'transport', title: car ? bText('carPickup') : (b.title || c('transport')), date: b.date, time: b.time || '', sub: [b.provider, code].filter(Boolean).join(' · ') || b.place || '', place: b.place || '' });
-          if (hasEnd && end !== b.date) ev('_b', { type: 'transport', title: car ? bText('carReturn') : (b.title || c('transport')) + ' — ' + bText('typeEnd'), date: end, time: b.endTime || '', sub: [b.provider, b.placeTo || b.place].filter(Boolean).join(' · '), place: b.placeTo || b.place || '' });
+          if (hasEnd && (end !== b.date || b.endTime || b.placeTo)) ev('_b', { type: 'transport', title: car ? bText('carReturn') : (b.title || c('transport')) + ' — ' + bText('typeEnd'), date: end, time: b.endTime || '', sub: [b.provider, b.placeTo || b.place].filter(Boolean).join(' · '), place: b.placeTo || b.place || '' });
         } else {
           ev('', { type: 'ticket', title: b.title || c('ticket'), date: b.date, time: b.time || '', endDate: b.endDate || '', endTime: b.endTime || '', sub: [b.place, b.people].filter(Boolean).join(' · '), place: b.place || '' });
         }

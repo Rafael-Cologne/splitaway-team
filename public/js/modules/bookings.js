@@ -723,7 +723,9 @@
     const dt = (d, t) => parse(d).getTime() + (t ? (+t.slice(0, 2) * 60 + +t.slice(3, 5)) * 60000 : 0);
     function duration(b) {
       const e = endOf(b);
-      if (b.cat === 'flight' || (b.cat === 'ticket' && e === b.date)) {
+      // Airport-local clock readings cannot establish elapsed time without both UTC offsets.
+      if (b.cat === 'flight') return '';
+      if (b.cat === 'ticket' && e === b.date) {
         if (!b.time || !b.endTime) return '';
         const m = Math.round((dt(e, b.endTime) - dt(b.date, b.time)) / 60000);
         if (m <= 0) return '';

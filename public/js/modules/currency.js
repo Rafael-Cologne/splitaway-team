@@ -112,7 +112,7 @@
   // per — «1 a = … b» с числом знаков, как у официального курса валюты b
   async function pair(a, b, force) {
     const p = await pair1(a, b, force);
-    p.per = fmt(p.rate, p.d != null ? Math.max(p.d, p.rate < 1 ? 4 : 0) : 4) + ' ' + b;
+    p.per = fmt(p.rate, Math.max(p.d ?? 4, p.rate < 1 ? Math.min(12, Math.max(4, 1 - Math.floor(Math.log10(p.rate)))) : 0)) + ' ' + b;
     return p;
   }
   async function pair1(a, b, force) {
@@ -312,21 +312,27 @@
         const amt = body.querySelector('#fx-amt'), res = body.querySelector('#fx-res'), ownIn = body.querySelector('#fx-own');
 
         const calc = () => {
-          const v = parseNum(amt.value), r = own.on && parseNum(ownIn.value) > 0 ? parseNum(ownIn.value) : cur && cur.rate;
+          const v = parseNum(amt.value), r = own.on ? parseNum(ownIn.value) : cur && cur.rate;
           body.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', +x.dataset.n === v));
           if (!(v >= 0) || amt.value.trim() === '') { res.textContent = fmt(0, minor(b)); return; }
-          if (!r) { res.textContent = err ? '—' : '…'; return; }
+          if (!(r > 0) || !Number.isFinite(r)) { res.textContent = own.on || err ? '—' : '…'; return; }
           const d = minor(b), out = Math.round(v * r * 10 ** d) / 10 ** d;
           res.textContent = fmt(out, d);
         };
         const showRate = () => {
           const line = body.querySelector('#fx-line'), src = body.querySelector('#fx-src');
-          if (cur) {
+          if (own.on) {
+            const rate = parseNum(ownIn.value);
+            line.textContent = rate > 0 && Number.isFinite(rate) ? '1 ' + a + ' = ' + rate.toLocaleString(window.STModuleUI?.locale(), { maximumFractionDigits: 16 }) + ' ' + b : '—';
+            src.textContent = ui('Свой курс');
+            src.classList.remove('warn');
+          } else if (cur) {
             line.textContent = cur.line;
             const when = cur.date ? ' · ' + fmtDate(cur.date) : '';
             src.textContent = (cur.stale ? ui('Нет связи — сохранённый курс.') + ' ' : '') + ui(cur.src) + when;
             src.classList.toggle('warn', !!cur.stale);
-          } else if (err) { line.textContent = 'Курс не получен'; src.textContent = 'Проверьте интернет или введите свой курс'; src.classList.add('warn'); }
+          } else if (err) { line.textContent = ui('Курс не получен'); src.textContent = ui('Проверьте интернет или введите свой курс'); src.classList.add('warn'); }
+          else { line.textContent = '…'; src.textContent = ''; }
           calc();
         };
         const load = async force => {
@@ -384,7 +390,7 @@
                 pick = pick.includes(c) ? pick.filter(y => y !== c) : [...pick, c]; x.classList.toggle('on', pick.includes(c)); cnt.textContent = pick.length; });
               root.querySelector('[data-a="none"]').addEventListener('click', () => { pick = []; fl.querySelectorAll('.on').forEach(x => x.classList.remove('on')); cnt.textContent = 0; });
               root.querySelector('[data-a="ok"]').addEventListener('click', () => {
-                if (!pick.length) { ctx.toast('Выберите хотя бы одну валюту'); return; }
+                if (!pick.length) { ctx.toast(ui('Выберите хотя бы одну валюту')); return; }
                 sel = pick; ctx.store.set('list', sel); close(); screen.refresh();
               });
             });
@@ -394,13 +400,13 @@
           own.on = !own.on; ctx.store.set('own', own);
           body.querySelector('.fx-own').classList.toggle('on', own.on);
           if (own.on) ownIn.focus();
-          calc();
+          showRate();
         });
-        ownIn.addEventListener('input', () => { own.v = ownIn.value; ctx.store.set('own', own); calc(); });
+        ownIn.addEventListener('input', () => { own.v = ownIn.value; ctx.store.set('own', own); showRate(); });
         body.querySelector('#fx-list').addEventListener('click', e => {
           const x = e.target.closest('[data-c]'); if (!x) return;
           if (x.dataset.c === lb) return;
-          a = lb; b = x.dataset.c; savePair(); // посчитать эту пару в калькуляторе сверху screen.refresh(); window.scrollTo({ top: 0, behavior: 'smooth' });
+          a = lb; b = x.dataset.c; savePair(); screen.refresh(); window.scrollTo({ top: 0, behavior: 'smooth' });
         });
         load(false);
       }

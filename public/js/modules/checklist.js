@@ -59,6 +59,10 @@
     { name: 'Разное', icon: 'suitcase', items: ['Ключи от дома', 'Наушники'] }
   ];
 
+  const ui = phrase => window.STModuleUI.translate(phrase);
+  const sectionName = s => !s.custom && STARTER.some(d => d.name === s.name) ? ui(s.name) : s.name;
+  const itemName = i => !i.custom && STARTER.some(d => d.items.includes(i.text)) ? ui(i.text) : i.text;
+
   function loadSections(store) {
     let sections = store.get('sections', null);
     if (!sections) {
@@ -210,13 +214,13 @@
             </div>
             ${sections.length ? `<div class="ckl-secs">${sections.map(s => {
               const sc = countOf(s.items);
-              return `<div class="ckl-card ckl-sec" data-sec="${s.id}"><button class="ckl-sec-open" type="button" data-open aria-label="Открыть раздел «${esc(s.name)}»">
+              return `<div class="ckl-card ckl-sec" data-sec="${s.id}"><button class="ckl-sec-open" type="button" data-open aria-label="${esc(window.STModuleUI.translate('Открыть раздел'))} «${esc(sectionName(s))}»">
                 <span class="ckl-sec-ic" style="background:${iconBg(s.icon)}">${iconHtml(s.icon)}</span>
-                <span class="ckl-sec-name">${esc(s.name)}</span>
+                <span class="ckl-sec-name" translate="no">${esc(sectionName(s))}</span>
                 <span class="ckl-sec-cnt${sc.total && sc.done === sc.total ? ' full' : ''}">${sc.done} / ${sc.total}</span>
                 <i data-lucide="chevron-right" class="ckl-chev"></i></button>
-                <span class="ckl-sec-actions"><button class="ckl-sec-action" type="button" data-rename aria-label="Изменить название раздела «${esc(s.name)}»" title="Изменить название"><i data-lucide="pencil"></i></button>
-                <button class="ckl-sec-action" type="button" data-del aria-label="Удалить раздел «${esc(s.name)}»" title="Удалить раздел"><i data-lucide="trash-2"></i></button></span></div>`;
+                <span class="ckl-sec-actions"><button class="ckl-sec-action" type="button" data-rename aria-label="${esc(window.STModuleUI.translate('Изменить название раздела'))} «${esc(sectionName(s))}»" title="Изменить название"><i data-lucide="pencil"></i></button>
+                <button class="ckl-sec-action" type="button" data-del aria-label="${esc(window.STModuleUI.translate('Удалить раздел'))} «${esc(sectionName(s))}»" title="Удалить раздел"><i data-lucide="trash-2"></i></button></span></div>`;
             }).join('')}</div>`
             : '<div class="ckl-card ckl-empty">Список пуст.<br>Добавьте свой раздел, например «Документы» или «Одежда».</div>'}
             <button class="ckl-add-sec" type="button" id="ckl-add-sec"><i data-lucide="plus"></i>Добавить раздел</button>
@@ -241,7 +245,7 @@
         </div>`, (root, close) => {
         root.querySelector('[data-a="reset"]').addEventListener('click', () => { sections.forEach(s => s.items.forEach(i => { i.done = false; })); save(); close(); openOverview(); });
         root.querySelector('[data-a="clear"]').addEventListener('click', () => {
-          if (!confirm('Удалить все выполненные пункты?')) return;
+          if (!confirm(ui('Удалить все выполненные пункты?'))) return;
           sections.forEach(s => { s.items = s.items.filter(i => !i.done); }); save(); close(); openOverview();
         });
       });
@@ -249,14 +253,14 @@
 
     // Создать или изменить раздел
     function deleteSection(sec, refresh) {
-      if (!confirm(`Удалить раздел «${sec.name}» вместе с пунктами?`)) return;
+      if (!confirm(`${ui('Удалить раздел вместе с пунктами')} «${sectionName(sec)}»?`)) return;
       sections = sections.filter(s => s.id !== sec.id); save(); refresh();
     }
 
     function sectionForm(sec, returnToOverview = false) {
       let icon = sec ? sec.icon : 'suitcase';
       sheet(sec ? 'Изменить раздел' : 'Новый раздел', `
-        <input class="st-input" id="ckl-sec-name" maxlength="40" placeholder="Название, например «Документы»" value="${esc(sec ? sec.name : '')}">
+        <input class="st-input" id="ckl-sec-name" maxlength="40" placeholder="Название, например «Документы»" value="${esc(sec ? sectionName(sec) : '')}">
         <div class="st-muted" style="margin-top:12px;text-align:left">Иконка</div>
         ${iconPicker(icon)}
         <div class="ckl-sheet-act"><button class="st-btn st-btn-fw" data-a="ok">${sec ? 'Сохранить' : 'Создать раздел'}</button>
@@ -268,13 +272,13 @@
           const ok = () => {
             const name = input.value.trim();
             if (!name) { input.focus(); return; }
-            if (sec) { sec.name = name; sec.icon = icon; save(); close(); returnToOverview ? openOverview() : openSection(sec.id); }
-            else { const s = { id: uid(), name, icon, items: [] }; sections.push(s); save(); close(); openSection(s.id); }
+            if (sec) { if (sectionName(sec) !== name) { sec.custom = true; sec.name = name; } sec.icon = icon; save(); close(); returnToOverview ? openOverview() : openSection(sec.id); }
+            else { const s = { id: uid(), name, icon, items: [], custom: true }; sections.push(s); save(); close(); openSection(s.id); }
           };
           root.querySelector('[data-a="ok"]').addEventListener('click', ok);
           input.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
           root.querySelector('[data-a="del"]')?.addEventListener('click', () => {
-            if (!confirm(`Удалить раздел «${sec.name}» вместе с пунктами?`)) return;
+            if (!confirm(`${ui('Удалить раздел вместе с пунктами')} «${sectionName(sec)}»?`)) return;
             sections = sections.filter(s => s.id !== sec.id); save(); close(); openOverview();
           });
         });
@@ -286,7 +290,7 @@
       if (!sec) { openOverview(); return; }
       let adding = false;
       ctx.openScreen({
-        title: sec.name,
+        title: sectionName(sec),
         onBack: openOverview,
         action: { icon: 'more-vertical', label: 'Раздел', onClick: () => sectionForm(sec) },
         render(body, screen) {
@@ -295,15 +299,15 @@
           body.innerHTML = `
             <div class="ckl-hero"><div class="ckl-hero-ic">${iconHtml(sec.icon)}</div></div>
             <div class="ckl-card ckl-sprog">${ring(pctOf(c), 46, 5)}
-              <span class="ckl-sprog-txt">${c.done} из ${c.total}</span>
+              <span class="ckl-sprog-txt">${esc(window.STModuleUI.progress(c.done, c.total))}</span>
               <button type="button" id="ckl-hide" class="${hideDone ? 'up' : ''}" aria-label="${hideDone ? 'Показать выполненные' : 'Скрыть выполненные'}"><i data-lucide="chevron-down"></i></button>
             </div>
             <div class="ckl-items" id="ckl-items">${list.map(i => `
               <div class="ckl-card ckl-item${i.done ? ' done' : ''}" data-id="${i.id}">
                 <button class="ckl-box" type="button" data-toggle aria-label="${i.done ? 'Снять отметку' : 'Отметить'}">${i.done ? '<i data-lucide="check"></i>' : ''}</button>
-                <button class="ckl-txt" type="button" data-edit>${esc(i.text)}</button>
-                <button class="ckl-item-action" type="button" data-edit aria-label="Изменить пункт «${esc(i.text)}»" title="Изменить пункт"><i data-lucide="pencil"></i></button>
-                <button class="ckl-item-action" type="button" data-delete aria-label="Удалить пункт «${esc(i.text)}»" title="Удалить пункт"><i data-lucide="trash-2"></i></button>
+                <button class="ckl-txt" translate="no" type="button" data-edit>${esc(itemName(i))}</button>
+                <button class="ckl-item-action" type="button" data-edit aria-label="${esc(window.STModuleUI.translate('Изменить пункт'))} «${esc(itemName(i))}»" title="Изменить пункт"><i data-lucide="pencil"></i></button>
+                <button class="ckl-item-action" type="button" data-delete aria-label="${esc(window.STModuleUI.translate('Удалить пункт'))} «${esc(itemName(i))}»" title="Удалить пункт"><i data-lucide="trash-2"></i></button>
                 <span class="ckl-handle" data-drag aria-label="Перетащить"><i data-lucide="grip-vertical"></i></span>
               </div>`).join('')}
             </div>
@@ -327,7 +331,7 @@
             const add = () => {
               const text = input.value.trim();
               if (!text) { adding = false; screen.refresh(); return; }
-              sec.items.push({ id: uid(), text, done: false }); save(); screen.refresh(); // поле остаётся открытым для следующего пункта
+              sec.items.push({ id: uid(), text, done: false, custom: true }); save(); screen.refresh(); // поле остаётся открытым для следующего пункта
             };
             body.querySelector('#ckl-new-ok').addEventListener('click', add);
             input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); if (e.key === 'Escape') { adding = false; screen.refresh(); } });
@@ -343,7 +347,7 @@
 
     function deleteItem(sec, itemId, screen, close) {
       const it = sec.items.find(i => i.id === itemId);
-      if (!it || !confirm(`Удалить пункт «${it.text}»?`)) return;
+      if (!it || !confirm(`${ui('Удалить пункт')} «${itemName(it)}»?`)) return;
       sec.items = sec.items.filter(i => i.id !== itemId); save(); close?.(); screen.refresh();
     }
 
@@ -352,12 +356,12 @@
       const it = sec.items.find(i => i.id === itemId);
       if (!it) return;
       sheet('Пункт', `
-        <input class="st-input" id="ckl-it" maxlength="80" value="${esc(it.text)}">
+        <input class="st-input" id="ckl-it" maxlength="80" value="${esc(itemName(it))}">
         <div class="ckl-sheet-act"><button class="st-btn st-btn-fw" data-a="ok">Сохранить</button>
         <button class="st-btn st-btn-g st-btn-fw ckl-danger" data-a="del"><i data-lucide="trash-2"></i>Удалить пункт</button></div>`,
         (root, close) => {
           const input = root.querySelector('#ckl-it');
-          const ok = () => { const v = input.value.trim(); if (!v) return; it.text = v; save(); close(); screen.refresh(); };
+          const ok = () => { const v = input.value.trim(); if (!v) return; if (itemName(it) !== v) { it.custom = true; it.text = v; } save(); close(); screen.refresh(); };
           root.querySelector('[data-a="ok"]').addEventListener('click', ok);
           input.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
           root.querySelector('[data-a="del"]').addEventListener('click', () => deleteItem(sec, itemId, screen, close));

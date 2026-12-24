@@ -24,7 +24,8 @@
   const today = () => isoOf(new Date());
   const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
   const MONL = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  const WD = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+  const weekday = s => new Intl.DateTimeFormat(window.STModuleUI.locale(), { weekday: 'long' }).format(parse(s));
+  const ui = phrase => window.STModuleUI.translate(phrase);
   const short = s => new Intl.DateTimeFormat(window.STModuleUI?.locale() || 'ru-RU', { day:'numeric', month:'short' }).format(parse(s));
   const long = s => new Intl.DateTimeFormat(window.STModuleUI?.locale() || 'ru-RU', { day:'numeric', month:'long' }).format(parse(s));
   const MOODS = [{ id: 'good', icon: 'smile', name: 'Отличное', em: '😊' }, { id: 'ok', icon: 'meh', name: 'Нормальное', em: '😐' }, { id: 'bad', icon: 'frown', name: 'Так себе', em: '☹️' }];
@@ -249,11 +250,21 @@
   STHub.registerService('diary', ctx => {
     const trip = ctx.trip || {};
     let entries = ctx.store.get('entries', []);
-    const save = () => ctx.store.set('entries', entries);
+    const save = (next = entries) => {
+      if (ctx.store.set('entries', next) === false) {
+        ctx.toast(ui('Не удалось сохранить дневник. Проверьте свободное место и повторите.'));
+        return false;
+      }
+      entries = next;
+      return true;
+    };
     let tab = 'days';
     const entryOf = d => entries.find(e => e.date === d);
     const getOrNew = d => entryOf(d) || { id: uid(), date: d, title: '', text: '', photos: [], audio: [], place: null, expenses: [], rating: 0, mood: '', author: ctx.me || '', createdAt: Date.now() };
-    const put = e => { const i = entries.findIndex(x => x.id === e.id); e.updatedAt = Date.now(); if (i >= 0) entries[i] = e; else entries.push(e); entries.sort((a, b) => a.date.localeCompare(b.date)); save(); };
+    const put = e => {
+      e.updatedAt = Date.now();
+      return save(entries.filter(x => x.id !== e.id).concat(e).sort((a, b) => a.date.localeCompare(b.date)));
+    };
 
     // Дни поездки: даты из Календаря, иначе по записям, иначе сегодня
     function tripRange() {
@@ -268,7 +279,7 @@
       entries.forEach(e => { if (!out.includes(e.date)) out.push(e.date); });
       return out.sort();
     }
-    const dayN = d => days().indexOf(d) + 1;
+    const dayN = d => Math.round((Date.parse(d) - Date.parse(tripRange().start)) / 86400000) + 1;
     const dayLabel = d => { const n = dayN(d); return (n > 0 && d >= tripRange().start && d <= tripRange().end ? window.STModuleUI.translate('День') + ' ' + n + ' · ' : '') + short(d); };
 
     // Погода дня — из модуля «Погода» (если он уже открывался)
@@ -364,7 +375,7 @@
           body.innerHTML = `
             <div class="dy-photo"${first ? ` data-m="m_${first.id}"` : ''}>${first ? '' : '<img src="/img/trips/abstract.jpg" alt="" style="width:100%;height:100%;object-fit:cover" id="dy-tp">'}</div>
             <div class="dy-card dy-head"><h3>${esc(dayLabel(d))}</h3>
-              <div class="dy-head-row">${e.place ? `<span><i data-lucide="map-pin"></i>${esc(e.place.name)}</span>` : `<span style="color:var(--t3)">${esc(WD[parse(d).getDay()])}</span>`}${wx ? `<span class="wx"><i data-lucide="${wx.icon}"></i>${wx.t > 0 ? '+' : ''}${wx.t} °C</span>` : ''}</div>
+              <div class="dy-head-row">${e.place ? `<span><i data-lucide="map-pin"></i>${esc(e.place.name)}</span>` : `<span style="color:var(--t3)">${esc(weekday(d))}</span>`}${wx ? `<span class="wx"><i data-lucide="${wx.icon}"></i>${wx.t > 0 ? '+' : ''}${wx.t} °C</span>` : ''}</div>
               ${e.title ? `<div style="font-weight:800;margin-top:12px">${esc(e.title)}</div>` : ''}
               ${e.text ? `<div class="dy-text">${esc(e.text)}</div>` : '<div class="dy-text" style="color:var(--t2)">Нажмите ✎, чтобы написать, как прошёл день</div>'}</div>
             ${ph.length ? `<div class="dy-strip">${strip}</div>` : ''}
@@ -381,7 +392,7 @@
             </div>`;
           if (!first) tripPhoto(body.querySelector('#dy-tp'));
           fillMedia(body);
-          const re = () => { put(e); screen.refresh(); };
+          const re = () => { if (!put(e)) return false; screen.refresh(); return true; };
           body.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => lightbox(ph, +b.dataset.g, re)));
           const fileIn = body.querySelector('#dy-file');
           body.querySelector('[data-a="media"]').addEventListener('click', () => fileIn.click());
@@ -391,8 +402,8 @@
           body.querySelector('[data-a="voice"]').addEventListener('click', () => voiceSheet(e, re));
           body.querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', () => { e.rating = +b.dataset.st === e.rating ? 0 : +b.dataset.st; re(); }));
           body.querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', () => { e.mood = e.mood === b.dataset.md ? '' : b.dataset.md; re(); }));
-          body.querySelectorAll('[data-tx]').forEach(b => b.addEventListener('click', () => { const a = e.audio[+b.dataset.tx]; e.text = (e.text ? e.text.trim() + '\n' : '') + a.text; re(); ctx.toast('Текст добавлен в запись'); }));
-          body.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { if (!confirm('Удалить аудиозаметку?')) return; const a = e.audio.splice(+b.dataset.rm, 1)[0]; DB.del('a_' + a.id).catch(() => {}); re(); }));
+          body.querySelectorAll('[data-tx]').forEach(b => b.addEventListener('click', () => { const a = e.audio[+b.dataset.tx]; e.text = (e.text ? e.text.trim() + '\n' : '') + a.text; if (re()) ctx.toast(ui('Текст добавлен в запись')); }));
+          body.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { if (!confirm('Удалить аудиозаметку?')) return; const a = e.audio.splice(+b.dataset.rm, 1)[0]; if (re()) DB.del('a_' + a.id).catch(() => {}); else e.audio.splice(+b.dataset.rm, 0, a); }));
         }
       });
     }
@@ -404,9 +415,10 @@
         root.querySelector('[data-a="share"]').addEventListener('click', () => { close(); share(dayStory(e), dayLabel(d)); });
         root.querySelector('[data-a="del"]').addEventListener('click', () => {
           if (!confirm('Удалить запись за ' + long(d) + ' вместе с фото и аудио?')) return;
+          if (!save(entries.filter(x => x !== e))) return;
           e.photos.forEach(p => { DB.del('m_' + p.id).catch(() => {}); DB.del('t_' + p.id).catch(() => {}); });
           e.audio.forEach(a => DB.del('a_' + a.id).catch(() => {}));
-          entries = entries.filter(x => x !== e); save(); close(); ctx.toast('Запись удалена'); (back || openList)();
+          close(); ctx.toast('Запись удалена'); (back || openList)();
         });
       });
     }
@@ -514,10 +526,10 @@
         submit._read && submit._read(); stopRec();
         const empty = !draft.title && !draft.text.trim() && !draft.photos.length && !draft.place && !draft.expenses.length && !draft.rating && !draft.mood && !draft.audio.length;
         if (empty) { ctx.toast('Напишите хоть пару слов или добавьте фото'); return; }
+        if (!put(draft)) return;
         // фото, которые убрали из записи, — удалить из хранилища
         if (src) src.photos.filter(p => !draft.photos.some(x => x.id === p.id)).forEach(p => { DB.del('m_' + p.id).catch(() => {}); DB.del('t_' + p.id).catch(() => {}); });
-        if (src) entries = entries.filter(x => x.id !== src.id);
-        put(draft); ctx.toast(isNew ? 'Запись сохранена' : 'Сохранено'); openDay(draft.date, openList);
+        ctx.toast(isNew ? 'Запись сохранена' : 'Сохранено'); openDay(draft.date, openList);
       }
     }
 
@@ -627,7 +639,7 @@
             clearInterval(timer); stream.getTracks().forEach(t => t.stop()); if (sr) { try { sr.stop(); } catch (_) {} }
             const dur = (Date.now() - t0) / 1000; if (dur < 1) { close(); return; }
             const id = uid(); await DB.put('a_' + id, new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
-            setTimeout(() => { e.audio.push({ id, dur, text: text.trim() }); put(e); close(); done(); ctx.toast(text.trim() ? 'Заметка сохранена, текст расшифрован' : 'Аудиозаметка сохранена'); }, 400);
+            setTimeout(() => { e.audio.push({ id, dur, text: text.trim() }); if (!put(e)) { e.audio.pop(); return; } close(); done(); ctx.toast(text.trim() ? 'Заметка сохранена, текст расшифрован' : 'Аудиозаметка сохранена'); }, 400);
           };
           mr.start(); t0 = Date.now(); go.innerHTML = '<i data-lucide="square"></i>Остановить'; icons(go); root.closest('.ov') && root.parentNode.classList.add('rec');
           timer = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); tm.textContent = Math.floor(s / 60) + ':' + pad(s % 60); }, 500);
@@ -643,28 +655,28 @@
     // ---------- Рассказ о поездке (умный шаблон) ----------
     function dayStory(e) {
       const parts = [], wx = weatherOf(e.date), ex = linked(e), mood = MOODS.find(m => m.id === e.mood);
-      if (e.place) parts.push((e.title && e.title !== e.place.name ? e.title + '. ' : '') + 'Мы были здесь: ' + e.place.name + '.');
+      if (e.place) parts.push((e.title && e.title !== e.place.name ? e.title + '. ' : '') + ui('Мы были здесь') + ': ' + e.place.name + '.');
       else if (e.title) parts.push(e.title + '.');
       if (e.text) parts.push(e.text.trim());
       e.audio.filter(a => a.text).forEach(a => parts.push('«' + a.text.trim() + '»'));
-      if (wx) parts.push('Погода: ' + (wx.t > 0 ? '+' : '') + wx.t + ' °C.');
-      const caps = e.photos.map(p => p.cap).filter(Boolean); if (caps.length) parts.push('На фото: ' + caps.join('; ') + '.');
-      if (ex.length) parts.push('Расходы дня: ' + money(expSum(ex)) + ' (' + ex.map(x => x.name).filter(Boolean).slice(0, 4).join(', ') + ').');
-      if (mood || e.rating) { const s = [mood ? 'настроение — ' + mood.name.toLowerCase() : '', e.rating ? 'оценка дня ' + '★'.repeat(e.rating) : ''].filter(Boolean).join(', '); parts.push(s.charAt(0).toUpperCase() + s.slice(1) + '.'); }
-      return dayLabel(e.date) + (e.date ? ', ' + WD[parse(e.date).getDay()] : '') + '\n' + parts.join(' ');
+      if (wx) parts.push(ui('Погода') + ': ' + (wx.t > 0 ? '+' : '') + wx.t + ' °C.');
+      const caps = e.photos.map(p => p.cap).filter(Boolean); if (caps.length) parts.push(ui('На фото') + ': ' + caps.join('; ') + '.');
+      if (ex.length) parts.push(ui('Расходы дня') + ': ' + money(expSum(ex)) + ' (' + ex.map(x => x.name).filter(Boolean).slice(0, 4).join(', ') + ').');
+      if (mood || e.rating) { const s = [mood ? ui('Настроение') + ' — ' + ui(mood.name) : '', e.rating ? ui('Оценка дня') + ' ' + '★'.repeat(e.rating) : ''].filter(Boolean).join(', '); parts.push(s.charAt(0).toUpperCase() + s.slice(1) + '.'); }
+      return dayLabel(e.date) + (e.date ? ', ' + weekday(e.date) : '') + '\n' + parts.join(' ');
     }
     function storyText() {
       const es = entries.filter(e => e.date).sort((a, b) => a.date.localeCompare(b.date));
       if (!es.length) return '';
-      const places = [...new Set(es.filter(e => e.place).map(e => e.place.name))], photos = es.reduce((s, e) => s + e.photos.length, 0);
-      const r = tripRange(), nDays = days().length;
+      const places = [...new Set(es.filter(e => e.place).map(e => e.place.name))], photos = es.reduce((s, e) => s + e.photos.filter(p => p.type !== 'video').length, 0);
+      const r = tripRange(), nDays = dayN(r.end);
       const best = es.filter(e => e.rating).sort((a, b) => b.rating - a.rating)[0];
       const allEx = es.flatMap(linked);
-      let t = `${trip.name || 'Наше путешествие'}\n${long(r.start)} — ${long(r.end)}: ${nDays} ${plural(nDays, 'день', 'дня', 'дней')}, ${places.length} ${plural(places.length, 'место', 'места', 'мест')}, ${photos} фото.\n\n`;
+      let t = `${trip.name || ui('Наше путешествие')}\n${long(r.start)} — ${long(r.end)}: ${nDays} ${window.STModuleUI.noun(nDays, 'day')}, ${places.length} ${window.STModuleUI.noun(places.length, 'place')}, ${ui('Фото')} × ${photos}.\n\n`;
       t += es.map(dayStory).join('\n\n');
-      t += '\n\n' + [best ? `Лучший день — ${dayLabel(best.date)}${best.place ? ' (' + best.place.name + ')' : ''}.` : '',
-        places.length ? 'Мы побывали: ' + places.slice(0, 12).join(', ') + '.' : '',
-        allEx.length ? 'Отмеченные в дневнике расходы: ' + money(expSum(allEx)) + '.' : ''].filter(Boolean).join(' ');
+      t += '\n\n' + [best ? `${ui('Лучший день')} — ${dayLabel(best.date)}${best.place ? ' (' + best.place.name + ')' : ''}.` : '',
+        places.length ? ui('Мы побывали') + ': ' + places.slice(0, 12).join(', ') + '.' : '',
+        allEx.length ? ui('Отмеченные в дневнике расходы') + ': ' + money(expSum(allEx)) + '.' : ''].filter(Boolean).join(' ');
       return t.trim();
     }
     function share(text, title) {
@@ -734,7 +746,7 @@
         <h1>${esc(trip.name || 'Дневник путешествия')}</h1><div class="sub">${esc(long(tripRange().start))} — ${esc(long(tripRange().end))} · Useaway</div>
         ${es.map(e => { const mood = MOODS.find(m => m.id === e.mood), ex = linked(e);
           return `<div class="day"><h2>${esc(dayLabel(e.date))}${e.title ? ' — ' + esc(e.title) : ''}</h2>
-            <div class="meta">${[WD[parse(e.date).getDay()], e.place && e.place.name, e.rating ? '★'.repeat(e.rating) : '', mood && mood.em + ' ' + mood.name, ex.length ? 'расходы: ' + money(expSum(ex)) : ''].filter(Boolean).map(esc).join(' · ')}</div>
+            <div class="meta">${[weekday(e.date), e.place && e.place.name, e.rating ? '★'.repeat(e.rating) : '', mood && mood.em + ' ' + mood.name, ex.length ? 'расходы: ' + money(expSum(ex)) : ''].filter(Boolean).map(esc).join(' · ')}</div>
             ${e.text ? `<p>${esc(e.text)}</p>` : ''}${e.audio.filter(a => a.text).map(a => `<p><i>«${esc(a.text)}»</i></p>`).join('')}
             ${e.photos.some(p => imgs[p.id]) ? `<div class="ph">${e.photos.filter(p => imgs[p.id]).map(p => `<figure><img src="${imgs[p.id]}">${p.cap ? `<figcaption>${esc(p.cap)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}</div>`; }).join('')}
         </body></html>`;

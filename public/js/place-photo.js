@@ -91,7 +91,7 @@
   function wrap(hit, o) {
     if (hit && hit.kind) return { kind: hit.kind, id: hit.id, url: '/img/covers/' + hit.kind + '.webp', cover: hit.kind, file: '', page: '', credit: '' };
     if (hit && hit.flag) return { id: hit.id, country: true, flag: hit.flag, url: 'https://flagcdn.com/w1280/' + hit.flag + '.png', file: '', page: 'https://flagcdn.com', credit: 'Флаг: flagcdn.com' };
-    return hit ? { id: hit.id, country: !!hit.country, url: urlOf(hit.file, o.width), file: hit.file, page: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(hit.file.replace(/ /g, '_')), credit: 'Фото: Wikimedia Commons' } : null;
+    return hit ? { id: hit.id, country: !!hit.country, url: urlOf(hit.file, o.width), file: hit.file, page: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(hit.file.replace(/ /g, '_')), credit: (window.STModuleUI?.translate('Фото') || 'Фото') + ': Wikimedia Commons' } : null;
   }
 
   // Синхронно: уже найденное фото (или undefined, если ещё не искали)
