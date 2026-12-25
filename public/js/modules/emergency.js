@@ -271,9 +271,15 @@
     return { hospital: by('hospital', n.hospital), pharmacy: by('pharmacy', n.pharmacy), police: by('police', n.police) };
   }
   // сохранённый список → расстояния от того, где человек сейчас (GPS работает и без интернета)
+  // В наборе два списка: вокруг места поездки (p.near, центр p.place) и вокруг последнего места GPS (p.gps).
+  // Берём тот, чей центр ближе к человеку (без места — более свежий список по GPS).
   function nearFromPack(p, loc) {
-    if (!p || !p.near) return null;
-    const from = loc && loc.lat != null ? loc : p.place;
+    if (!p) return null;
+    const sets = [p.gps && p.gps.near ? { near: p.gps.near, c: p.gps } : null, p.near && p.place ? { near: p.near, c: p.place } : null].filter(Boolean);
+    if (!sets.length) return null;
+    const from = loc && loc.lat != null ? loc : sets[0].c;
+    const best = sets.sort((a, b) => dist(from.lat, from.lon, a.c.lat, a.c.lon) - dist(from.lat, from.lon, b.c.lat, b.c.lon))[0];
+    p = { near: best.near };
     const re = list => (list || []).map(i => Object.assign({}, i, { km: dist(from.lat, from.lon, i.lat, i.lon) })).sort((a, b) => (b.em - a.em) || a.km - b.km);
     return { hospital: re(p.near.hospital), pharmacy: re(p.near.pharmacy).slice(0, 4), police: re(p.near.police).slice(0, 3), saved: true };
   }
@@ -352,7 +358,43 @@
       return p;
     })().finally(() => { delete inflight[trip.id]; }));
   }
-  window.STEmergency = { prefetch: prefetchPack, pack: id => readPack(id) };
+  // ---------- Без интернета: больницы, аптеки и полиция вокруг последнего места GPS ----------
+  // pack.gps = { lat, lon, at, near }. Обновляется само: при запуске, раз в 15 минут и когда человек сдвинулся
+  // больше чем на 2 км — но только если телефон уже разрешил геолокацию (новых запросов разрешения нет).
+  const GPS_MOVE_KM = 2, GPS_EVERY = 15 * 60000;
+  let gpsBusy = false;
+  async function prefetchNearMe(trip, pos) {
+    if (!trip || !trip.id || !pos || pos.lat == null || navigator.onLine === false || gpsBusy) return null;
+    const old = readPack(trip.id), g = old && old.gps;
+    if (g && g.near && dist(g.lat, g.lon, pos.lat, pos.lon) < GPS_MOVE_KM && Date.now() - g.at < PACK_TTL) return g;
+    gpsBusy = true;
+    try {
+      const near = await nearAround({ lat: pos.lat, lon: pos.lon });
+      if (!near) return null;
+      const cur = readPack(trip.id) || { v: PACK_V, q: placeKeyOf(trip) };
+      cur.gps = { lat: +pos.lat, lon: +pos.lon, at: Date.now(), near };
+      writePack(trip.id, cur);
+      return cur.gps;
+    } catch (_) { return null; } finally { gpsBusy = false; }
+  }
+  async function silentGps() {
+    try {
+      if (!navigator.geolocation || !navigator.permissions) return null;
+      const st = await navigator.permissions.query({ name: 'geolocation' });
+      if (st.state !== 'granted') return null;
+    } catch (_) { return null; }
+    return new Promise(res => navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lon: p.coords.longitude }), () => res(null),
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60000 }));
+  }
+  function gpsTick() {
+    let trip = null; try { trip = typeof S !== 'undefined' && S && S.trip && S.trip.id ? S.trip : null; } catch (_) {}
+    if (!trip || navigator.onLine === false || document.hidden) return;
+    try { if (typeof isDemoTrip === 'function' && isDemoTrip(trip.id)) return; } catch (_) {}
+    silentGps().then(pos => { if (pos) prefetchNearMe(trip, pos); });
+  }
+  setTimeout(gpsTick, 20000);
+  setInterval(gpsTick, GPS_EVERY);
+  window.STEmergency = { prefetch: prefetchPack, pack: id => readPack(id), nearMe: prefetchNearMe };
   // сеть вернулась — досохраняем набор текущей поездки
   window.addEventListener('online', () => { try { if (typeof S !== 'undefined' && S.trip) prefetchPack(S.trip); } catch (_) {} });
 
@@ -393,6 +435,7 @@
       S.locErr = ''; S.loc = { busy: true }; screen.refresh();
       navigator.geolocation.getCurrentPosition(async p => {
         S.loc = { lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy) }; screen.refresh();
+        prefetchNearMe(trip, S.loc); // больницы и аптеки вокруг этого места — на телефон, на случай без интернета
         // Адрес двумя строками: сверху — как он написан в этой стране (его можно продиктовать
         // или показать местным), снизу — на языке приложения.
         try {
@@ -590,7 +633,7 @@
           screen.near = true;
           const l = S.loc, nr = S.near, pk = pack();
           const here = l && l.lat != null;
-          const shown = nr && nr.hospital ? nr : (!here || (nr && nr.err)) && pk && pk.near ? nearFromPack(pk, here ? l : null) : null;
+          const shown = nr && nr.hospital ? nr : (!here || (nr && nr.err)) && pk && (pk.near || pk.gps) ? nearFromPack(pk, here ? l : null) : null;
           const row = (i, ic, col, label) => `<div class="em-pl"><i data-lucide="${ic}" style="color:${col}"></i><span>${esc(i.name || label)}<small>${esc(label)} · ${kmTxt(i.km)}${i.em ? ' · приёмное отделение' : ''}${i.h24 ? ' · 24/7' : ''}</small></span>
             ${i.phone ? `<a href="${tel(i.phone.split(';')[0])}" aria-label="Позвонить"><i data-lucide="phone"></i></a>` : ''}<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lon}&travelmode=walking" target="_blank" rel="noopener" aria-label="Маршрут"><i data-lucide="navigation"></i></a></div>`;
           const mapQ = q => l && l.lat != null ? `https://www.google.com/maps/search/${encodeURIComponent(q)}/@${l.lat},${l.lon},15z` : `https://www.google.com/maps/search/${encodeURIComponent(q)}`;

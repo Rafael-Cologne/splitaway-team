@@ -643,5 +643,17 @@
   },
   "Такси рядом на карте": {
     "en": "Taxis nearby on the map", "de": "Taxis in der Nähe auf der Karte", "fr": "Taxis à proximité sur la carte", "it": "Taxi nelle vicinanze sulla mappa", "es": "Taxis cercanos en el mapa", "pt": "Táxis perto no mapa", "pl": "Taksówki w pobliżu na mapie", "el": "Ταξί κοντά στον χάρτη", "tr": "Haritada yakındaki taksiler"
+  },
+  "Переводчик без интернета": {
+    "en": "Offline translator", "de": "Übersetzer ohne Internet", "fr": "Traducteur hors ligne", "it": "Traduttore offline", "es": "Traductor sin internet", "pt": "Tradutor sem internet", "pl": "Tłumacz bez internetu", "el": "Μεταφραστής χωρίς internet", "tr": "İnternetsiz çevirmen"
+  },
+  "Скачайте язык страны поездки сейчас, пока есть сеть": {
+    "en": "Download the language of your destination now, while you are online", "de": "Laden Sie die Sprache Ihres Reiselandes jetzt herunter, solange Sie online sind", "fr": "Téléchargez la langue du pays de votre voyage maintenant, tant que vous êtes connecté", "it": "Scarica ora la lingua del paese del viaggio, finché sei online", "es": "Descarga ahora el idioma del país de tu viaje, mientras tienes conexión", "pt": "Descarregue já o idioma do país da viagem, enquanto tem rede", "pl": "Pobierz teraz język kraju podróży, póki masz internet", "el": "Κατεβάστε τώρα τη γλώσσα της χώρας του ταξιδιού, όσο έχετε σύνδεση", "tr": "İnternetiniz varken gezi ülkesinin dilini şimdi indirin"
+  },
+  "Язык сохранён для работы без интернета": {
+    "en": "Language saved for offline use", "de": "Sprache für die Nutzung ohne Internet gespeichert", "fr": "Langue enregistrée pour une utilisation hors ligne", "it": "Lingua salvata per l’uso offline", "es": "Idioma guardado para usar sin internet", "pt": "Idioma guardado para usar sem internet", "pl": "Język zapisany do użytku bez internetu", "el": "Η γλώσσα αποθηκεύτηκε για χρήση χωρίς internet", "tr": "Dil internetsiz kullanım için kaydedildi"
+  },
+  "Не удалось скачать язык — попробуйте в «Офлайн»": {
+    "en": "Couldn’t download the language — try again in “Offline”", "de": "Sprache konnte nicht geladen werden – versuchen Sie es unter „Offline“", "fr": "Impossible de télécharger la langue — réessayez dans « Hors ligne »", "it": "Impossibile scaricare la lingua: riprova in «Offline»", "es": "No se pudo descargar el idioma: inténtalo en «Sin conexión»", "pt": "Não foi possível descarregar o idioma — tente em «Offline»", "pl": "Nie udało się pobrać języka — spróbuj w „Offline”", "el": "Δεν ήταν δυνατή η λήψη της γλώσσας — δοκιμάστε στο «Εκτός σύνδεσης»", "tr": "Dil indirilemedi — “Çevrimdışı” bölümünde tekrar deneyin"
   }
 }
