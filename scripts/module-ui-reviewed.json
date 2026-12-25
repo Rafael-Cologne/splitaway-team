@@ -634,5 +634,14 @@
   },
   "Нажмите, чтобы выбрать своё фото": {
     "en": "Tap to choose your own photo", "de": "Tippen, um ein eigenes Foto zu wählen", "fr": "Touchez pour choisir votre photo", "it": "Tocca per scegliere una tua foto", "es": "Toca para elegir tu propia foto", "pt": "Toque para escolher a sua foto", "pl": "Dotknij, aby wybrać własne zdjęcie", "el": "Πατήστε για να επιλέξετε δική σας φωτογραφία", "tr": "Kendi fotoğrafınızı seçmek için dokunun"
+  },
+  "Работают в стране": {
+    "en": "Available in", "de": "Verfügbar in", "fr": "Disponibles en/au", "it": "Disponibili in", "es": "Disponibles en", "pt": "Disponíveis em", "pl": "Dostępne w kraju", "el": "Διαθέσιμα στη χώρα", "tr": "Bu ülkede çalışanlar"
+  },
+  "Страна не определена — показаны международные сервисы": {
+    "en": "Country not detected — showing international services", "de": "Land nicht erkannt – internationale Dienste werden angezeigt", "fr": "Pays non détecté — services internationaux affichés", "it": "Paese non rilevato: vengono mostrati i servizi internazionali", "es": "País no detectado: se muestran servicios internacionales", "pt": "País não detetado — a mostrar serviços internacionais", "pl": "Nie rozpoznano kraju — pokazujemy usługi międzynarodowe", "el": "Η χώρα δεν εντοπίστηκε — εμφανίζονται διεθνείς υπηρεσίες", "tr": "Ülke belirlenemedi — uluslararası hizmetler gösteriliyor"
+  },
+  "Такси рядом на карте": {
+    "en": "Taxis nearby on the map", "de": "Taxis in der Nähe auf der Karte", "fr": "Taxis à proximité sur la carte", "it": "Taxi nelle vicinanze sulla mappa", "es": "Taxis cercanos en el mapa", "pt": "Táxis perto no mapa", "pl": "Taksówki w pobliżu na mapie", "el": "Ταξί κοντά στον χάρτη", "tr": "Haritada yakındaki taksiler"
   }
 }
