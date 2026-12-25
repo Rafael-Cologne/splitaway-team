@@ -313,3 +313,11 @@ html body .wx-chips{margin:-2px 0;padding:2px 0 4px}
 
 /* подсказка под «Направлением» (данные «Экстренно» без интернета) */
 .dest-hint{font-size:0.74rem;line-height:1.35;color:var(--t3,#8a8aa0);margin-top:5px}
+/* Поездки: активные (до 3) и архив */
+.hub-trip-wrap{margin-bottom:10px}
+.hub-trip-wrap .hub-row{margin-bottom:4px}
+.hub-trip-act{display:flex;align-items:center;gap:6px;margin:0 6px 0 auto;padding:6px 10px;border:0;background:none;color:var(--t2);font:inherit;font-size:.78rem;font-weight:600;cursor:pointer;border-radius:10px}
+.hub-trip-act svg{width:15px;height:15px}
+.hub-trip-act:active{background:var(--hub-card-b)}
+.hub-row-arch{opacity:.75}
+.hub-trips-count{margin-top:4px}
