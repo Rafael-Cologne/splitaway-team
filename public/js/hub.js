@@ -215,7 +215,13 @@
     if (!s) return;
     if (!isActive(s)) { say(svcTitle(s) + ' — ' + tx('soon')); return; }
     if (s.requiresTrip && !hasTrip()) { say(tx('need_trip')); show('trips'); return; }
-    if (HANDLERS[s.id]) { HANDLERS[s.id](moduleContext(s)); return; }
+    if (HANDLERS[s.id]) {
+      // данные плитки с сервера (календарь, дневник, чек-лист, места, маршрут) — до открытия, не дольше 2,5 с
+      const sync = window.STSync && hasTrip() && STSync.modules.includes(s.id) ? STSync.beforeOpen(s.id) : null;
+      if (sync) sync.then(() => HANDLERS[s.id](moduleContext(s)), () => HANDLERS[s.id](moduleContext(s)));
+      else HANDLERS[s.id](moduleContext(s));
+      return;
+    }
     ROUTES[s.route]();
   }
 
