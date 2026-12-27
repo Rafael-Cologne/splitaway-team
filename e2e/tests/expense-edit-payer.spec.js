@@ -24,9 +24,19 @@ test.describe('Изменить расход: выбранный платель�
         await expect(btn).toHaveCSS('color', green);
         await expect(page.locator('#ed-payers .on')).toHaveCount(1);
       }
-      // галочка участника не меняет плательщика
-      await page.locator('.ed-check[value="Мария"]').click();
-      await expect(page.locator('#ed-payers .on')).toHaveAttribute('data-ed-payer', 'Сергей');
+      // галочка участника не меняет плательщика, а выделение имени следует за галочкой
+      const row = name => page.locator('.ed-part', { has: page.locator(`.ed-check[value="${name}"]`) });
+      for (const name of ['Мария', 'Ирина', 'Мария']) {
+        await page.locator(`.ed-check[value="${name}"]`).click();
+        const checked = await page.locator(`.ed-check[value="${name}"]`).isChecked();
+        if (checked) await expect(row(name)).toHaveClass(/\bon\b/); else await expect(row(name)).not.toHaveClass(/\bon\b/);
+        await expect(page.locator('#ed-payers .on')).toHaveAttribute('data-ed-payer', 'Сергей');
+        await expect(page.locator('#ed-payers [data-ed-payer="Сергей"]')).toHaveCSS('color', green);
+      }
+      // сохранение: плательщик и участники — как выбрано
+      const want = await page.evaluate(() => [...document.querySelectorAll('.ed-check:checked')].map(c => c.value).sort().join(','));
+      await page.locator('#m-exp-detail .btn-p').click();
+      await expect.poll(() => page.evaluate(() => S.expenses[0].paidBy + '|' + S.expenses[0].participants.slice().sort().join(','))).toBe('Сергей|' + want);
     });
   }
 });
