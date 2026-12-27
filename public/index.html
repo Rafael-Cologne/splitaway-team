@@ -492,6 +492,9 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
 /* WHO PAYS */
 .wp{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--rxs);border:1px solid var(--b1);background:var(--s1);cursor:pointer;transition:all 0.15s;font-size:0.8rem;color:var(--text);font-family:var(--font)}
 .wp.on{border-color:var(--green);background:var(--gglow);color:var(--green)}
+/* Плательщик в окне «Изменить расход» — кнопка .btn-g: в светлой теме правила .btn-g:hover/:focus сильнее .wp.on,
+   и выбранный плательщик под курсором или в фокусе (то есть сразу после нажатия) выглядел серым, а не зелёным. */
+.btn-g.wp.on,.btn-g.wp.on:hover,.btn-g.wp.on:focus{border-color:var(--green);background:var(--gglow);color:var(--green)}
 
 /* TREASURY HERO */
 .th{background:linear-gradient(135deg,rgba(245,158,11,0.11),rgba(108,99,255,0.07));border:1px solid rgba(245,158,11,0.18);border-radius:var(--r);padding:22px}
