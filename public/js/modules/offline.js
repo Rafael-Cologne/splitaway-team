@@ -5,7 +5,9 @@
 //   • Приложение — все экраны, картинки и библиотеки (кэш st-offline-assets);
 //   • Карты — район города поездки из OpenStreetMap (кэш st-offline-maps, умеренно: до масштаба 16);
 //   • Переводчик — языковые пакеты (через window.STTranslator);
-//   • Документы, маршруты, экстренные номера — уже хранятся на телефоне;
+//   • Документы, маршруты, экстренные номера — уже хранятся на телефоне; больницы и аптеки «Экстренно»
+//     сохраняет сам — вокруг места поездки и вокруг последнего места GPS (modules/emergency.js);
+//   • после создания поездки на главной один раз предлагается скачать язык страны (suggestLang ниже);
 //   • Синхронизация — расходы отправятся сами, когда появится сеть (sbSync из index.html).
 // Отдаёт сохранённое без сети service worker (public/sw.js).
 // ============================================================
@@ -456,6 +458,53 @@
 
     home();
   });
+
+  // ---------- Язык страны поездки для переводчика без интернета ----------
+  // Браузер скачивает языковую модель только по нажатию, поэтому после создания поездки (или смены направления)
+  // на главной один раз появляется подсказка «Скачать». Номера, больницы и аптеки «Экстренно» сохраняет сам.
+  const LANG_ASKED = 'st_offline_lang_asked';
+  const toastG = m => { if (typeof toast === 'function') toast(m); }; /* global toast */
+  async function suggestLang() {
+    const tr = T(); let trip = null;
+    try { trip = typeof S !== 'undefined' && S && S.trip && S.trip.id ? S.trip : null; } catch (_) {}
+    if (!tr || !trip || !online() || document.getElementById('of-lang-tip')) return;
+    try { if (typeof isDemoTrip === 'function' && isDemoTrip(trip.id)) return; } catch (_) {}
+    const hub = document.getElementById('pg-hub');
+    if (!hub || hub.style.display === 'none') return; // только на главной, не поверх плиток и форм
+    if (!tr.tripCC(trip)) await tr.detectTripCC(trip);
+    const lang = tr.tripLang(trip);
+    if (!lang || lang === tr.myLang()) return;
+    const asked = lsJSON(LANG_ASKED) || {};
+    if (asked[trip.id] === lang) return;
+    const st = await tr.status(lang).catch(() => null);
+    if (!st || !(st.phrases === 'need' || st.device === 'downloadable')) return;
+    asked[trip.id] = lang;
+    try { localStorage.setItem(LANG_ASKED, JSON.stringify(asked)); } catch (_) {}
+    const el = document.createElement('div');
+    el.id = 'of-lang-tip';
+    el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;border-radius:16px;background:var(--hub-card,#fff);color:var(--text,#111);box-shadow:0 8px 28px rgba(0,0,0,.18);border:1px solid var(--hub-card-b,#e6e6ef);max-width:560px;margin:0 auto';
+    el.innerHTML = `<i data-lucide="languages" style="flex:none;width:22px;height:22px;color:#5b4bd6"></i>
+      <span style="flex:1;min-width:0;font-size:.86rem;line-height:1.35"><b>${esc(ui('Переводчик без интернета'))}: ${esc(tr.name(lang))}</b><br><span style="color:var(--t2,#666)">${esc(ui('Скачайте язык страны поездки сейчас, пока есть сеть'))}</span></span>
+      <button type="button" data-a="dl" class="st-btn" style="flex:none;padding:9px 14px">${esc(ui('Скачать'))}</button>
+      <button type="button" data-a="x" aria-label="${esc(ui('Закрыть'))}" style="flex:none;border:0;background:none;font-size:1.3rem;line-height:1;color:var(--t2,#666);padding:4px;cursor:pointer">×</button>`;
+    document.body.appendChild(el);
+    if (typeof initializeIcons === 'function') initializeIcons(el);
+    const hide = () => el.remove();
+    const timer = setTimeout(hide, 30000);
+    el.querySelector('[data-a="x"]').addEventListener('click', () => { clearTimeout(timer); hide(); });
+    el.querySelector('[data-a="dl"]').addEventListener('click', async () => {
+      clearTimeout(timer); hide();
+      try { await tr.download(lang, null, () => {}); toastG(ui('Язык сохранён для работы без интернета')); }
+      catch (_) { toastG(ui('Не удалось скачать язык — попробуйте в «Офлайн»')); }
+    });
+  }
+  let langFor = '';
+  setInterval(() => {
+    let key = '';
+    try { key = typeof S !== 'undefined' && S && S.trip && S.trip.id ? S.trip.id + '|' + (S.trip.dest || '') : ''; } catch (_) {}
+    if (key && key !== langFor) { langFor = key; setTimeout(() => suggestLang().catch(() => {}), 6000); }
+  }, 4000);
 
   // Обновить копию приложения после выхода новой версии (тихо, если пользователь уже скачивал офлайн-пакет)
   function autoUpdate() {
