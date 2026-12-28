@@ -49,7 +49,8 @@
   const urls = new Map(); // id → objectURL (на время работы модуля)
   async function urlOf(id) {
     if (urls.has(id)) return urls.get(id);
-    const b = await DB.get(id).catch(() => null); if (!b) return '';
+    // нет на этом телефоне (новый телефон, повторный вход) — скачать из базы (js/trip-sync.js)
+    const b = (await DB.get(id).catch(() => null)) || (window.STSync ? await window.STSync.media('diary', id).catch(() => null) : null); if (!b) return '';
     const u = URL.createObjectURL(b); urls.set(id, u); return u;
   }
   // Подставить картинки: <img data-m="t_xxx">
