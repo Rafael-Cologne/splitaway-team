@@ -50,13 +50,13 @@ window.applyTranslations=function(){};
 <script src="/js/fx-calculator.js?v=1.0.25-169-team"></script>
 <script src="/js/archive-i18n.js?v=1.0.25-112-team"></script>
 <!-- Splitaway Team: новая главная страница (Travel Hub) -->
-<link rel="stylesheet" href="/css/hub.css?v=1.0.25-168-team">
+<link rel="stylesheet" href="/css/hub.css?v=1.0.25-171-team">
 <script src="/js/services-config.js?v=1.0.25-160-team"></script>
 <script src="/js/hub-icons.js?v=1.0.25-112-team"></script>
 <script src="/js/place-photo.js?v=1.0.25-169-team"></script>
-<script src="/js/hub.js?v=1.0.25-170-team"></script>
+<script src="/js/hub.js?v=1.0.25-171-team"></script>
 <script src="/js/trip-sync.js?v=1.0.25-170-team"></script>
-<script src="/js/personal-key.js?v=1.0.25-135-team" defer></script>
+<script src="/js/personal-key.js?v=1.0.25-171-team" defer></script>
 <!-- Модули сервисов: у каждого свой файл и свой ответственный (см. js/modules/_template.js) -->
 <script src="/js/modules/route.js?v=1.0.25-135-team" defer></script>
 <script src="/js/modules/calendar.js?v=1.0.25-169-team" defer></script>
@@ -2059,6 +2059,8 @@ function renderCTMembers(){
 // Подсказка под «Направлением»: видна, пока место не указано (от него зависят данные «Экстренно» без интернета)
 function destHint(el){const h=el&&document.getElementById(el.id+'-hint');if(h)h.style.display=el.value.trim()?'none':'';}
 async function createTrip(){
+  // не больше трёх активных поездок одновременно (js/hub.js, STTrips)
+  if(window.STTrips&&!STTrips.guard())return;
   const name=document.getElementById('ct-name').value.trim();
   const dest=document.getElementById('ct-dest').value.trim();
   const admin=document.getElementById('ct-admin').value.trim();
@@ -2216,6 +2218,11 @@ async function handleWebJoin(tripId, token){
       location.reload();return;
     }
   }catch(_){}
+  // новая для этого телефона поездка: не больше трёх активных одновременно
+  if(window.STTrips&&!STTrips.canAdd(tripId)){
+    try{history.replaceState(null,'',location.pathname);}catch(_){}
+    setTimeout(()=>STTrips.guard(tripId),300);return;
+  }
   token=token||localStorage.getItem('sw_invite_'+tripId);
   showOb('ob-loading');
   document.getElementById('ob-loading-msg').textContent=t('ob_loading_msg');
@@ -2351,6 +2358,7 @@ async function resetDemoTrip(){
 async function joinTrip(){
   const code=document.getElementById('ob-code').value.trim().toUpperCase();
   if(!code){toast(t('toast_enter_trip_code'));return}
+  if(window.STTrips&&!STTrips.guard(code))return;
 
   // invite_token: из URL (сохранён в init) или из localStorage (повторный визит)
   const inviteToken=window._pendingInviteToken||localStorage.getItem('sw_invite_'+code)||null;
