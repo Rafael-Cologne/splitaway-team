@@ -492,6 +492,12 @@ button.er,button.dr{color:var(--text);font:inherit;text-align:left}
 /* WHO PAYS */
 .wp{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--rxs);border:1px solid var(--b1);background:var(--s1);cursor:pointer;transition:all 0.15s;font-size:0.8rem;color:var(--text);font-family:var(--font)}
 .wp.on{border-color:var(--green);background:var(--gglow);color:var(--green)}
+/* Участники в окне «Изменить расход»: отмеченный — выделен, как в форме «Добавить расход» */
+.ed-part{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--s1);border:1px solid transparent;border-radius:var(--rxs);cursor:pointer;transition:background .15s,border-color .15s}
+.ed-part.on{background:var(--aglow);border-color:var(--accent)}
+/* Плательщик в окне «Изменить расход» — кнопка .btn-g: в светлой теме правила .btn-g:hover/:focus сильнее .wp.on,
+   и выбранный плательщик под курсором или в фокусе (то есть сразу после нажатия) выглядел серым, а не зелёным. */
+.btn-g.wp.on,.btn-g.wp.on:hover,.btn-g.wp.on:focus{border-color:var(--green);background:var(--gglow);color:var(--green)}
 
 /* TREASURY HERO */
 .th{background:linear-gradient(135deg,rgba(245,158,11,0.11),rgba(108,99,255,0.07));border:1px solid rgba(245,158,11,0.18);border-radius:var(--r);padding:22px}
@@ -3063,10 +3069,11 @@ function openExpEdit(id){
       <label class="il">${t('label_split_between')}</label>
       ${hasSplits&&!e.fromTreasury?`<div style="font-size:0.75rem;color:var(--amber);margin-top:3px">⚠ ${t('extra_edit_splits_warning')}</div>`:''}
       <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">
-        ${S.members.map(m=>`<label style="display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--s1);border-radius:var(--rxs);cursor:pointer">
-          <input type="checkbox" class="ed-check" value="${escHtml(m.name)}" ${e.participants.includes(m.name)?'checked':''} ${e.fromTreasury&&hasSplits?'disabled':''} style="width:16px;height:16px;accent-color:var(--accent)">
-          <span style="font-size:0.88rem">${escHtml(m.name)}</span>
-        </label>`).join('')}
+        ${S.members.map(m=>{const on=e.participants.includes(m.name);return `<label class="ed-part${on?' on':''}">
+          <input type="checkbox" class="ed-check" value="${escHtml(m.name)}" ${on?'checked':''} ${e.fromTreasury&&hasSplits?'disabled':''} onchange="this.closest('.ed-part').classList.toggle('on',this.checked)" style="width:16px;height:16px;accent-color:var(--accent)">
+          <div class="av av-sm" style="background:${ac(m.name)};${avPhoto(m.name)}">${escHtml(m.name[0]||'?')}</div>
+          <span style="font-size:0.88rem;font-weight:600;color:${ac(m.name)}">${escHtml(m.name)}</span>
+        </label>`}).join('')}
       </div>
     </div>`;
   document.getElementById('m-exp-detail-content').innerHTML=`
