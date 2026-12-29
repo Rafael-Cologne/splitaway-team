@@ -114,6 +114,21 @@
     tr:['Geçmek için bir geziye dokunun. Uygulamanın tüm bölümleri seçilen geziyi gösterecek.','“{n}” açılıyor…']
   };
   const sw = index => (SWITCH_TEXT[lang()] || SWITCH_TEXT.en)[index];
+  // Активные поездки (не больше MAX_TRIPS) и архив
+  const ARCH_TEXT = {
+    ru:['Активные поездки · {n} из {m}','Архив','В архив','Вернуть','Одновременно можно вести до {m} поездок. Перенесите завершённую поездку в архив — её расходы и история останутся доступны.','Поездка «{n}» в архиве','Поездка «{n}» снова активна','Уже {m} активные поездки. Сначала перенесите одну из них в архив.','Поездка в архиве'],
+    en:['Active trips · {n} of {m}','Archive','Archive','Restore','You can run up to {m} trips at the same time. Move a finished trip to the archive — its expenses and history stay available.','“{n}” moved to the archive','“{n}” is active again','You already have {m} active trips. Move one of them to the archive first.','Archived trip'],
+    de:['Aktive Reisen · {n} von {m}','Archiv','Archivieren','Wiederherstellen','Du kannst bis zu {m} Reisen gleichzeitig führen. Verschiebe eine beendete Reise ins Archiv — Ausgaben und Verlauf bleiben verfügbar.','„{n}“ ist im Archiv','„{n}“ ist wieder aktiv','Du hast bereits {m} aktive Reisen. Verschiebe zuerst eine ins Archiv.','Archivierte Reise'],
+    fr:['Voyages actifs · {n} sur {m}','Archives','Archiver','Restaurer','Vous pouvez gérer jusqu’à {m} voyages à la fois. Archivez un voyage terminé — ses dépenses et son historique restent disponibles.','« {n} » est archivé','« {n} » est de nouveau actif','Vous avez déjà {m} voyages actifs. Archivez-en un d’abord.','Voyage archivé'],
+    it:['Viaggi attivi · {n} di {m}','Archivio','Archivia','Ripristina','Puoi gestire fino a {m} viaggi contemporaneamente. Archivia un viaggio concluso: spese e cronologia restano disponibili.','«{n}» è in archivio','«{n}» è di nuovo attivo','Hai già {m} viaggi attivi. Prima archiviane uno.','Viaggio archiviato'],
+    es:['Viajes activos · {n} de {m}','Archivo','Archivar','Restaurar','Puedes llevar hasta {m} viajes a la vez. Archiva un viaje terminado: sus gastos e historial siguen disponibles.','«{n}» está archivado','«{n}» vuelve a estar activo','Ya tienes {m} viajes activos. Primero archiva uno.','Viaje archivado'],
+    pt:['Viagens ativas · {n} de {m}','Arquivo','Arquivar','Restaurar','Pode gerir até {m} viagens ao mesmo tempo. Arquive uma viagem terminada — as despesas e o histórico continuam disponíveis.','«{n}» foi arquivada','«{n}» está ativa de novo','Já tem {m} viagens ativas. Arquive uma primeiro.','Viagem arquivada'],
+    pl:['Aktywne podróże · {n} z {m}','Archiwum','Do archiwum','Przywróć','Możesz prowadzić do {m} podróży jednocześnie. Przenieś zakończoną podróż do archiwum — wydatki i historia pozostaną dostępne.','„{n}” jest w archiwum','„{n}” znów jest aktywna','Masz już {m} aktywne podróże. Najpierw przenieś jedną do archiwum.','Podróż w archiwum'],
+    el:['Ενεργά ταξίδια · {n} από {m}','Αρχείο','Αρχειοθέτηση','Επαναφορά','Μπορείτε να έχετε έως {m} ταξίδια ταυτόχρονα. Αρχειοθετήστε ένα ολοκληρωμένο ταξίδι — τα έξοδα και το ιστορικό παραμένουν διαθέσιμα.','Το «{n}» αρχειοθετήθηκε','Το «{n}» είναι ξανά ενεργό','Έχετε ήδη {m} ενεργά ταξίδια. Αρχειοθετήστε πρώτα ένα.','Αρχειοθετημένο ταξίδι'],
+    tr:['Aktif geziler · {n} / {m}','Arşiv','Arşivle','Geri al','Aynı anda en fazla {m} gezi yürütebilirsiniz. Biten bir geziyi arşive taşıyın — harcamaları ve geçmişi erişilebilir kalır.','“{n}” arşivlendi','“{n}” yeniden aktif','Zaten {m} aktif geziniz var. Önce birini arşive taşıyın.','Arşivlenmiş gezi']
+  };
+  const MAX_TRIPS = 3;
+  const at = (index, vars) => String((ARCH_TEXT[lang()] || ARCH_TEXT.en)[index]).replace('{m}', MAX_TRIPS).replace('{n}', vars && vars.n != null ? vars.n : '');
   const svcTitle = s => s.title[lang()] || s.title.en || s.id;
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const say = msg => { if (typeof toast === 'function') toast(window.STModuleUI?.translate(msg) || msg); };
@@ -475,6 +490,37 @@
     try { const t = (JSON.parse(localStorage.getItem('sw_' + id)) || {}).trip; if (t && t.startDate) return { start: t.startDate, end: t.endDate || t.startDate }; } catch (_) {}
     try { const d = JSON.parse(localStorage.getItem('st_mod_calendar_' + id + '_dates')); return d && d.start ? d : null; } catch (_) { return null; }
   }
+  // Архив: вручную («В архив» / «Вернуть») или сам — через 3 дня после окончания поездки.
+  // Состояние: st_trip_arch = { id: 'a:<время>' | 'r:<время>' }; переносится между устройствами через личный кабинет (personal-key.js, поле ar).
+  const ARCH_KEY = 'st_trip_arch', AUTO_DAYS = 3;
+  function archState() { try { return JSON.parse(localStorage.getItem(ARCH_KEY)) || {}; } catch (_) { return {}; } }
+  function isArchived(id, dates) {
+    const v = archState()[id] || '', ts = +v.slice(2) || 0;
+    if (v[0] === 'a') return true;
+    const d = dates === undefined ? tripDates(id) : dates;
+    if (!d || !d.end) return false;
+    const autoAt = new Date(d.end + 'T23:59:59').getTime() + AUTO_DAYS * 864e5;
+    return Date.now() > autoAt && !(v[0] === 'r' && ts > autoAt);
+  }
+  const activeTrips = () => localTrips().filter(t => !isArchived(t.id, t.dates));
+  const canAddTrip = id => (id && localTrips().some(t => t.id === id)) || activeTrips().length < MAX_TRIPS;
+  function setArchived(id, on) {
+    if (!on && !isArchived(id)) return true;
+    if (!on && activeTrips().length >= MAX_TRIPS) { say(at(7)); return false; }
+    const st = archState(); st[id] = (on ? 'a:' : 'r:') + Date.now();
+    try { localStorage.setItem(ARCH_KEY, JSON.stringify(st)); } catch (_) {}
+    if (window.STKey && STKey.autoUpdate) STKey.autoUpdate();
+    const tr = localTrips().find(t => t.id === id);
+    say(at(on ? 5 : 6, { n: tr ? tr.name : '' }));
+    render();
+    return true;
+  }
+  // перед созданием новой поездки или входом в чужую (id — поездка, если она уже есть на телефоне)
+  function guardNewTrip(id) {
+    if (canAddTrip(id)) return true;
+    say(at(7)); show('trips');
+    return false;
+  }
   function rangeText(a, b) {
     const A = new Date(a + 'T12:00'), B = new Date(b + 'T12:00');
     const f = o => new Intl.DateTimeFormat(lang(), o);
@@ -559,12 +605,18 @@
   function tripsHtml() {
     const trips = localTrips();
     const cur = hasTrip() ? S.trip.id : null;
+    const arch = trips.filter(tr => isArchived(tr.id, tr.dates)), act = trips.filter(tr => !arch.includes(tr));
+    const tripRow = (tr, archived) => '<div class="hub-trip-wrap">' + rowHtml('trip', tr.id, archived ? 'archive' : tr.id === cur ? 'plane' : 'briefcase',
+      esc(tr.name) + (tr.id === cur ? ` <span class="hub-badge">${esc(tx('current'))}</span>` : ''),
+      [tr.dates ? rangeText(tr.dates.start, tr.dates.end || tr.dates.start) : '', tr.dest, tx('members')(tr.count)].filter(Boolean).join(' · '),
+      (tr.id === cur ? ' hub-row-cur' : '') + (archived ? ' hub-row-arch' : '')) +
+      `<button class="hub-trip-act" type="button" data-hub="${archived ? 'unarchive' : 'archive'}" data-v="${esc(tr.id)}"><i data-lucide="${archived ? 'rotate-ccw' : 'archive'}"></i>${esc(at(archived ? 3 : 2))}</button></div>`;
     const rows = trips.length
-      ? (trips.length > 1 ? `<p class="hub-trips-hint">${esc(sw(0))}</p>` : '') +
-        trips.map(tr => rowHtml('trip', tr.id, tr.id === cur ? 'plane' : 'briefcase',
-          esc(tr.name) + (tr.id === cur ? ` <span class="hub-badge">${esc(tx('current'))}</span>` : ''),
-          [tr.dates ? rangeText(tr.dates.start, tr.dates.end || tr.dates.start) : '', tr.dest, tx('members')(tr.count)].filter(Boolean).join(' · '),
-          tr.id === cur ? ' hub-row-cur' : '')).join('')
+      ? (act.length > 1 ? `<p class="hub-trips-hint">${esc(sw(0))}</p>` : '') +
+        `<div class="hub-sec-hd hub-trips-count">${esc(at(0, { n: act.length }))}</div>` +
+        (act.length >= MAX_TRIPS ? `<p class="hub-trips-hint">${esc(at(4))}</p>` : '') +
+        act.map(tr => tripRow(tr, false)).join('') +
+        (arch.length ? `<div class="hub-sec-hd">${esc(at(1))}</div>` + arch.map(tr => tripRow(tr, true)).join('') : '')
       : `<div class="hub-empty">${esc(tx('no_trips'))}</div>`;
     return '<div class="hub-title-row">' +
       `<button class="hub-icbtn" type="button" data-hub="nav" data-v="home" aria-label="${esc(tx('back'))}"><i data-lucide="chevron-left"></i></button>` +
@@ -614,8 +666,10 @@
     const act = el.dataset.hub, v = el.dataset.v;
     switch (act) {
       case 'svc': openService(v); break;
-      case 'create': openCreate(); break;
-      case 'join': openJoin(); break;
+      case 'create': if (guardNewTrip()) openCreate(); break;
+      case 'join': if (guardNewTrip()) openJoin(); break;
+      case 'archive': setArchived(v, true); break;
+      case 'unarchive': setArchived(v, false); break;
       case 'key-login': if (window.STKey) STKey.openRestore(); break;
       case 'trip': openTrip(v); break;
       case 'open-trip': openExpenses('pg-dash'); break;
@@ -669,5 +723,6 @@
     return true;
   }
 
+  window.STTrips = { MAX: MAX_TRIPS, isArchived, setArchived, canAdd: canAddTrip, guard: guardNewTrip, archivedLabel: () => at(8) };
   window.STHub = { show, render, openCreate, openExpenses, openService, handleBack, registerService, openScreen, addStyles, refreshTripBg };
 })();

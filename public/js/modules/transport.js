@@ -7,9 +7,10 @@
 //     бесплатный открытый планировщик, весь мир, без ключа. Условия: некоммерческий
 //     open-source проект, бережная нагрузка (~720 запросов в день на всё приложение),
 //     ссылка на transitous.org/sources и © OpenStreetMap — внизу экрана;
-//   • такси: Uber (открывается с уже заданным маршрутом), Bolt (открывается приложение,
-//     адрес назначения копируется — у Bolt нет открытой ссылки с маршрутом);
-//   • запасной вариант — «Открыть в Google Maps» (общественный транспорт).
+//   • такси: сервисы, которые работают в стране маршрута (js/ride-providers.js: Uber, Bolt, FREENOW,
+//     Lyft, Grab, DiDi, Cabify, inDrive, Yango, Careem, Yandex Go и местные). Uber открывается с уже
+//     заданным маршрутом, остальные — приложение или сайт, адрес назначения копируется;
+//   • запасной вариант — «Открыть в Google Maps» (общественный транспорт) и «Такси рядом на карте».
 // Точки: моё местоположение (GPS), места из «Гида» (мой план), поиск адреса (Nominatim).
 // ============================================================
 (function () {
@@ -469,7 +470,7 @@
       return 'https://www.google.com/maps/dir/?api=1' + (o ? '&origin=' + encodeURIComponent(o) : '') + '&destination=' + encodeURIComponent(d) + '&travelmode=' + (mode || 'transit');
     }
     // ---------- такси: «Откуда» и «Куда» передаём в приложение, чтобы не вводить заново ----------
-    // Новый сервис = одна запись в RIDE_APPS: подпись и open(route), где route — точки с координатами и адресом.
+    // Новый сервис такси = одна запись в js/ride-providers.js (страны, цвет, сайт или приложение).
     const addrOf = p => p ? [p.name, p.sub].filter(Boolean).join(', ') : '';
     const ptOf = p => p && !p.gps && p.lat != null ? { lat: +p.lat, lon: +p.lon, name: p.name || '', address: addrOf(p) } : null;
     const route = () => ({ from: ptOf(S.from), to: ptOf(S.to) });        // from = null → «моё местоположение» в самом приложении
@@ -507,14 +508,39 @@
       return isAndroid() ? `intent://#Intent;package=ee.mtakso.client;S.browser_fallback_url=${enc(store)};end`
         : /iphone|ipad|ipod/i.test(ua) ? 'https://apps.apple.com/app/id675033630' : 'https://bolt.eu/';
     }
-    const RIDE_APPS = [
-      { id: 'uber', name: 'Uber', bg: '#000', fg: '#fff',
-        sub: () => 'Откроется с маршрутом — цена в приложении',
-        open: r => openUrl(isPhone() ? uberLink(r) : uberWeb(r)) },
-      { id: 'bolt', name: 'Bolt', bg: '#34d186', fg: '#fff',
-        sub: () => 'Адрес скопируется — вставьте его в поле «Куда»',
-        open: r => { copyTo(r); openUrl(boltUrl()); } }
-    ];
+    // Такси и сервисы поездок, которые работают в стране маршрута (данные — js/ride-providers.js)
+    const appLink = p => isAndroid() && p.android ? `intent://#Intent;package=${p.android};S.browser_fallback_url=${enc('https://play.google.com/store/apps/details?id=' + p.android)};end`
+      : /iphone|ipad|ipod/i.test(navigator.userAgent) && p.ios ? p.ios
+      : p.site || (isAndroid() ? 'https://play.google.com/store/search?c=apps&q=' + enc(p.name) : 'https://www.google.com/search?q=' + enc(p.name + ' taxi app'));
+    const DEFAULT_RIDES = ['uber', 'bolt'];
+    function rideApps() {
+      const all = window.STRides ? STRides.PROVIDERS : [];
+      const here = window.STRides && rideCC ? STRides.forCountry(rideCC) : null;
+      const list = here && here.length ? here : all.filter(p => DEFAULT_RIDES.includes(p.id));
+      return list.map(p => p.id === 'uber'
+        ? { id: p.id, name: p.name, bg: p.bg, fg: p.fg, sub: () => 'Откроется с маршрутом — цена в приложении', open: r => openUrl(isPhone() ? uberLink(r) : uberWeb(r)) }
+        : { id: p.id, name: p.name, bg: p.bg, fg: p.fg, sub: () => 'Адрес скопируется — вставьте его в поле «Куда»',
+            open: r => { copyTo(r); openUrl(p.id === 'bolt' ? boltUrl() : appLink(p)); } });
+    }
+    // Страна маршрута: по точке «Куда» (или «Откуда»), иначе страна поездки, которую уже нашли «Экстренно» или «Переводчик»
+    const ccStored = () => {
+      for (const m of ['emergency', 'translator']) {
+        try { const v = JSON.parse(localStorage.getItem('st_mod_' + m + '_' + trip.id + '_ccTrip') || 'null'); if (v && v.cc) return String(v.cc).toUpperCase(); } catch (_) {}
+      }
+      return '';
+    };
+    let rideCC = ccStored(), rideFor = '';
+    function updateRideCC(screen) {
+      const p = S.to && S.to.lat != null ? S.to : (S.from && !S.from.gps && S.from.lat != null ? S.from : null);
+      const key = p ? (+p.lat).toFixed(2) + ',' + (+p.lon).toFixed(2) : 'trip';
+      if (key === rideFor) return;
+      rideFor = key;
+      if (!p) { rideCC = ccStored(); return; }
+      cityOf({ lat: +p.lat, lon: +p.lon }).then(w => { const cc = String(w.cc || '').toUpperCase() || ccStored(); if (cc !== rideCC) { rideCC = cc; screen.refresh(); } });
+    }
+    const countryName = cc => { try { return new Intl.DisplayNames([window.STModuleUI?.locale() || 'ru'], { type: 'region' }).of(cc); } catch (_) { return cc; } };
+    // такси рядом с точкой «Куда» на карте — там, где нет ни одного сервиса из списка, и как запасной вариант
+    const taxiMap = () => { const p = ptOf(S.to) || ptOf(S.from); return 'https://www.google.com/maps/search/taxi/' + (p ? `@${p.lat},${p.lon},14z` : ''); };
 
     // ---------- карточка маршрута ----------
     function legsRow(it) {
@@ -639,9 +665,11 @@
             ${S.res || S.busy || S.err ? `<div class="tr-h"><i data-lucide="tram-front"></i>Общественный транспорт</div>${res}` : ''}
             ${ready ? `
               <div class="tr-h"><i data-lucide="car-taxi-front"></i>Такси</div>
-              ${RIDE_APPS.map(x => `<button class="tr-opt" type="button" data-ride="${x.id}"><span class="tr-logo" style="background:${x.bg};color:${x.fg}">${esc(x.name)}</span><span><b>${esc(x.name)}</b><small>${x.sub()}</small></span><i data-lucide="external-link"></i></button>`).join('')}
+              <div class="tr-note" style="margin:-4px 2px 8px">${rideCC && window.STRides && STRides.forCountry(rideCC).length ? esc(tr('Работают в стране')) + ': ' + esc(countryName(rideCC)) : esc(tr('Страна не определена — показаны международные сервисы'))}</div>
+              ${rideApps().map(x => `<button class="tr-opt" type="button" data-ride="${x.id}"><span class="tr-logo" style="background:${x.bg};color:${x.fg}">${esc(x.name)}</span><span><b>${esc(x.name)}</b><small>${x.sub()}</small></span><i data-lucide="external-link"></i></button>`).join('')}
               <div class="tr-h"><i data-lucide="map"></i>В других приложениях</div>
-              <a class="tr-opt" href="${esc(gmaps('transit'))}" target="_blank" rel="noopener"><span class="tr-logo" style="background:#e8f0fe;color:#1a73e8"><i data-lucide="map"></i></span><span><b>Google Maps</b><small>Общественный транспорт</small></span><i data-lucide="external-link"></i></a>` : ''}
+              <a class="tr-opt" href="${esc(gmaps('transit'))}" target="_blank" rel="noopener"><span class="tr-logo" style="background:#e8f0fe;color:#1a73e8"><i data-lucide="map"></i></span><span><b>Google Maps</b><small>Общественный транспорт</small></span><i data-lucide="external-link"></i></a>
+              <a class="tr-opt" href="${esc(taxiMap())}" target="_blank" rel="noopener"><span class="tr-logo" style="background:#fff4d6;color:#b26a00"><i data-lucide="car-taxi-front"></i></span><span><b>Такси рядом на карте</b><small>Google Maps</small></span><i data-lucide="external-link"></i></a>` : ''}
             ${S.res ? '<div class="tr-note">Расписание: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a> (открытые данные перевозчиков) · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>' : ''}`;
           icons(body);
           body.querySelectorAll('[data-pt]').forEach(b => b.addEventListener('click', () => pointSheet(b.dataset.pt, p => { S[b.dataset.pt] = p; S.res = null; S.err = ''; keep(); screen.refresh(); if (S.from && S.to) search(screen); })));
@@ -655,7 +683,8 @@
           body.querySelector('[data-a="go"]').addEventListener('click', () => search(screen));
           body.querySelector('[data-a="retry"]')?.addEventListener('click', () => search(screen));
           body.querySelector('[data-a="pickfrom"]')?.addEventListener('click', () => pointSheet('from', p => { S.from = p; S.res = null; S.err = ''; keep(); screen.refresh(); if (S.to) search(screen); }));
-          body.querySelectorAll('[data-ride]').forEach(b => b.addEventListener('click', () => { const x = RIDE_APPS.find(a => a.id === b.dataset.ride); if (x) x.open(route()); }));
+          body.querySelectorAll('[data-ride]').forEach(b => b.addEventListener('click', () => { const x = rideApps().find(a => a.id === b.dataset.ride); if (x) x.open(route()); }));
+          if (ready) updateRideCC(screen);
           body.querySelectorAll('[data-it]').forEach(b => b.addEventListener('click', () => openDetail(S.res.list[+b.dataset.it])));
         }
       });

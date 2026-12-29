@@ -32,6 +32,14 @@
   const VER = 'ST1';
   const META = 'st_key_meta';
   const DATES = id => 'st_mod_calendar_' + id + '_dates'; // даты поездки (модуль «Календарь»)
+  const ARCH = 'st_trip_arch'; // поездка в архиве: { id: 'a:<время>' (в архив) | 'r:<время>' (вернули) } — см. js/hub.js
+  const arTs = v => +String(v || '').slice(2) || 0;
+  // архив с других устройств: побеждает более позднее действие
+  function applyArch(list) {
+    const st = lsGet(ARCH, {}) || {}; let ch = false;
+    (list || []).forEach(t => { if (t.ar && arTs(t.ar) > arTs(st[t.i])) { st[t.i] = t.ar; ch = true; } });
+    if (ch) lsSet(ARCH, st);
+  }
   const fmtDate = t => new Date(t).toLocaleDateString(({en:'en-GB',pt:'pt-PT',el:'el-GR',tr:'tr-TR'}[keyLang()] || keyLang()), { day: 'numeric', month: 'long', year: 'numeric' });
   const LOGIN_KEYS = ['heading','introA','introB','introC','qrReady','number','scan','pinHint','checking','login','cameraError','tripCodeError','numberError','pinShort','wrongPin','pinNeeded','notFound','serverMissing','offline','damaged','account','selectTrips','alreadyHere','admin','noTrips','addLocal','keepLocal','replaceAccount','signingIn','openTrips','loginAccount','syncInfo','saveError','restored','loggedIn','close'];
   const LOGIN_TEXT = {
@@ -64,9 +72,9 @@
         const id = d.trip.id;
         const k = localStorage.getItem('sw_mkey_' + id + '_' + d.me), a = localStorage.getItem('sw_admin_' + id), iv = localStorage.getItem('sw_invite_' + id);
         if (!k && !a) continue; // без ключа участника войти нельзя
-        const dt = lsGet(DATES(id), null);
+        const dt = lsGet(DATES(id), null), ar = (lsGet(ARCH, {}) || {})[id];
         out.push(Object.assign({ i: id, n: d.trip.name || id, d: d.trip.dest || '', c: d.trip.currency || '', m: d.me, g: d.meGender || 'm', iv: iv || '', k: k || '', a: a || '' },
-          dt && dt.start ? { ds: dt.start, de: dt.end || dt.start } : {}));
+          dt && dt.start ? { ds: dt.start, de: dt.end || dt.start } : {}, ar ? { ar } : {}));
       }
     } catch (_) {}
     const last = localStorage.getItem('sw_last');
@@ -131,7 +139,7 @@
   // Ключ хранит объединённый список: каждое устройство ДОБАВЛЯЕТ свои поездки, а не перезаписывает чужие.
   // x — удалённые поездки (чтобы другое устройство не вернуло их обратно).
   const uniq = a => [...new Set((a || []).filter(Boolean))];
-  const FIELDS = ['i', 'n', 'd', 'c', 'm', 'g', 'iv', 'k', 'a', 'ds', 'de'];
+  const FIELDS = ['i', 'n', 'd', 'c', 'm', 'g', 'iv', 'k', 'a', 'ds', 'de', 'ar'];
   const PERSONAL_GUEST = 'st_mod_calendar_none_events';
   const personalEventsKey = num => 'st_mod_calendar_personal_' + num + '_events';
   const personalDeletedKey = num => 'st_mod_calendar_personal_' + num + '_deleted';
@@ -174,7 +182,7 @@
   }
   function merge(base, local, gone) {
     const map = new Map();
-    const put = t => { const cur = map.get(t.i) || {}; FIELDS.forEach(f => { if (t[f]) cur[f] = t[f]; }); map.set(t.i, cur); };
+    const put = t => { const cur = map.get(t.i) || {}; FIELDS.forEach(f => { if (t[f] && (f !== 'ar' || arTs(t[f]) > arTs(cur[f]))) cur[f] = t[f]; }); map.set(t.i, cur); };
     (base || []).forEach(put);
     (local || []).forEach(put);
     (gone || []).forEach(id => map.delete(id));
@@ -496,6 +504,7 @@
       if (t.k) lsSet('sw_mkey_' + t.i + '_' + t.m, t.k);
       if (t.ds && !localStorage.getItem(DATES(t.i))) lsSet(DATES(t.i), { start: t.ds, end: t.de || t.ds });
     });
+    applyArch(list);
     const first = list.find(t => t.k) || list[0]; // поездку без ключа участника приложение не сможет открыть сразу
     if (first) lsSet('sw_last', first.i);
     try { localStorage.setItem('sw_onboarding_prefs_done', '1'); } catch (_) {}
@@ -551,6 +560,7 @@
     if (!base) { try { base = await unpackWith(m.blob, saved.key); } catch (_) { base = { t: [], x: [] }; } }
     const gone = uniq([...(base.x || []), ...(m.gone || [])]);
     const t = merge(base.t, ownLocal(m), gone);
+    applyArch(t); // поездку перенесли в архив (или вернули) на другом устройстве
     const personal = mergePersonal(base.p, personalState(m.num));
     savePersonalState(m.num, personal);
     const me = m.me || base.me || (t[0] && t[0].m) || '';
