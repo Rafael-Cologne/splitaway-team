@@ -39,7 +39,7 @@ test.describe('Два телефона в одной поездке', () => {
     // Аня отмечает, что отдала Борису 20 €
     await page.getByRole('button', { name: 'Балансы' }).click();
     await page.locator('#pg-bal').getByRole('button', { name: 'Оплачено' }).first().click();
-    await page.locator('#m-debt-detail').getByRole('button', { name: 'Оплачено', exact: true }).click();
+    await page.locator('#m-debt-detail').getByRole('button', { name: 'Оплачено полностью' }).click();
     await expect(page.locator('#d-mybal-summary')).toHaveText(/OK|0,00/);
     // у Бориса остаётся только долг Веры (20 €)
     // в базе оплата есть?
