@@ -14,7 +14,7 @@ test.describe('Смена основной валюты поездки', () => {
     const bal = page.locator('#pg-bal');
     for (const who of ['Борис', 'Вера']) {
       await bal.getByRole('button', { name: 'Оплачено' }).first().click();
-      await page.getByRole('button', { name: 'Оплачено', exact: true }).last().click();
+      await page.locator('#m-debt-detail').getByRole('button', { name: 'Оплачено полностью' }).click();
       await expect(bal.getByText(new RegExp(who + '\\s*→\\s*Аня'))).toHaveCount(0);
     }
     expect(await page.evaluate(() => Object.values(calcBal()).every(v => v === 0)), 'до смены валюты все рассчитались').toBe(true);

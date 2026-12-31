@@ -77,7 +77,7 @@ test.describe('Расходы, балансы и долги', () => {
     await page.getByRole('button', { name: 'Балансы' }).click();
     const bal = page.locator('#pg-bal');
     await bal.getByRole('button', { name: 'Оплачено' }).first().click();
-    await page.getByRole('button', { name: 'Оплачено', exact: true }).last().click();
+    await page.locator('#m-debt-detail').getByRole('button', { name: 'Оплачено полностью' }).click();
     await expect(bal.getByText(/Борис\s*→\s*Аня/)).toHaveCount(0);
     await expect(bal.getByText(/Вера\s*→\s*Аня/)).toBeVisible();
     await expect(page.locator('#d-mybal-summary')).toHaveText(eur('+30,00'));
@@ -91,8 +91,19 @@ test.describe('Расходы, балансы и долги', () => {
     const bal = page.locator('#pg-bal');
     await bal.getByRole('button', { name: 'Оплачено' }).first().click();
     const sheet = page.locator('#m-debt-detail');
+    await expect(sheet.locator('#m-debt-settle-pay')).toHaveText('Оплачено полностью');
+    await expect(sheet.locator('#m-debt-settle-left')).toBeHidden();
+    await sheet.getByRole('textbox', { name: 'Сумма' }).fill('40');
+    await expect(sheet.locator('#m-debt-settle-pay')).toHaveText('Оплачено');
+    await sheet.locator('#m-debt-settle-pay').click();
+    await expect(sheet.locator('#m-debt-settle-error')).toBeVisible();
     await sheet.getByRole('textbox', { name: 'Сумма' }).fill('10');
-    await sheet.getByRole('button', { name: 'Частично' }).click();
+    // одна кнопка: подпись показывает сумму из поля, под полем — остаток долга
+    await expect(sheet.getByRole('button', { name: 'Частично' })).toHaveCount(0);
+    const pay = sheet.locator('#m-debt-settle-pay');
+    await expect(pay).toHaveText(/Оплачено 10,00\s?€ из 30,00\s?€/);
+    await expect(sheet.locator('#m-debt-settle-left')).toHaveText(/Останется: 20,00\s?€/);
+    await pay.click();
     await expect(sheet).not.toHaveClass(/\bopen\b/);
     await expect(bal.getByText(/Борис\s*→\s*Аня/)).toBeVisible();
     await expect(bal).toContainText(eur('20,00'));

@@ -27,7 +27,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Введите сумму больше нуля и не больше остатка долга.",
     "archive_24": "Оплачено",
     "archive_25": "Долг уже изменился. Откройте список заново.",
-    "archive_26": "Долг изменился. Обновите список."
+    "archive_26": "Долг изменился. Обновите список.",
+    "archive_27": "Оплачено полностью",
+    "archive_28": "Оплачено {paid} из {total}",
+    "archive_29": "Останется: {left}"
   },
   "en": {
     "archive_0": "Saved expenses, contributions, and repayments. Older entries may show only a date. Deleted entries cannot be recovered.",
@@ -56,7 +59,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Enter an amount greater than zero and no more than the remaining debt.",
     "archive_24": "Settled",
     "archive_25": "The debt has changed. Reopen the list.",
-    "archive_26": "The debt has changed. Refresh the list."
+    "archive_26": "The debt has changed. Refresh the list.",
+    "archive_27": "Paid in full",
+    "archive_28": "Paid {paid} of {total}",
+    "archive_29": "Remaining: {left}"
   },
   "de": {
     "archive_0": "Gespeicherte Ausgaben, Einzahlungen und Rückzahlungen. Ältere Einträge enthalten eventuell nur ein Datum. Gelöschte Einträge sind nicht wiederherstellbar.",
@@ -85,7 +91,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Betrag muss größer als null und höchstens so hoch wie die Restschuld sein.",
     "archive_24": "Beglichen",
     "archive_25": "Die Schuld hat sich geändert. Liste erneut öffnen.",
-    "archive_26": "Die Schuld hat sich geändert. Liste aktualisieren."
+    "archive_26": "Die Schuld hat sich geändert. Liste aktualisieren.",
+    "archive_27": "Vollständig bezahlt",
+    "archive_28": "{paid} von {total} bezahlt",
+    "archive_29": "Verbleibt: {left}"
   },
   "es": {
     "archive_0": "Gastos, aportaciones y pagos guardados. Las entradas antiguas pueden tener solo fecha. No se pueden recuperar las eliminadas.",
@@ -114,7 +123,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Introduce un importe mayor que cero y no superior al saldo pendiente.",
     "archive_24": "Saldado",
     "archive_25": "La deuda ha cambiado. Abre la lista de nuevo.",
-    "archive_26": "La deuda ha cambiado. Actualiza la lista."
+    "archive_26": "La deuda ha cambiado. Actualiza la lista.",
+    "archive_27": "Pagado por completo",
+    "archive_28": "Pagado {paid} de {total}",
+    "archive_29": "Quedará: {left}"
   },
   "fr": {
     "archive_0": "Dépenses, contributions et remboursements enregistrés. Les anciennes entrées peuvent avoir seulement une date. Les entrées supprimées ne sont pas récupérables.",
@@ -143,7 +155,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Saisissez un montant positif ne dépassant pas la dette restante.",
     "archive_24": "Réglé",
     "archive_25": "La dette a changé. Rouvrez la liste.",
-    "archive_26": "La dette a changé. Actualisez la liste."
+    "archive_26": "La dette a changé. Actualisez la liste.",
+    "archive_27": "Payé en totalité",
+    "archive_28": "Payé {paid} sur {total}",
+    "archive_29": "Reste : {left}"
   },
   "pt": {
     "archive_0": "Despesas, contribuições e pagamentos de dívidas guardados. Os registos antigos podem apresentar apenas a data. Os registos eliminados não podem ser recuperados.",
@@ -172,7 +187,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Introduza um montante positivo que não exceda a dívida restante.",
     "archive_24": "Saldado",
     "archive_25": "A dívida mudou. Abra a lista novamente.",
-    "archive_26": "A dívida mudou. Atualize a lista."
+    "archive_26": "A dívida mudou. Atualize a lista.",
+    "archive_27": "Pago na totalidade",
+    "archive_28": "Pago {paid} de {total}",
+    "archive_29": "Fica em falta: {left}"
   },
   "it": {
     "archive_0": "Spese, versamenti e pagamenti dei debiti registrati. Le voci più vecchie potrebbero mostrare solo la data. Le voci eliminate non possono essere recuperate.",
@@ -201,7 +219,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Inserisci un importo positivo non superiore al debito residuo.",
     "archive_24": "Saldato",
     "archive_25": "Il debito è cambiato. Riapri la lista.",
-    "archive_26": "Il debito è cambiato. Aggiorna la lista."
+    "archive_26": "Il debito è cambiato. Aggiorna la lista.",
+    "archive_27": "Pagato per intero",
+    "archive_28": "Pagato {paid} su {total}",
+    "archive_29": "Resterà: {left}"
   },
   "pl": {
     "archive_0": "Zapisane wydatki, wpłaty do wspólnej kasy i spłaty długów. Starsze wpisy mogą zawierać tylko datę. Usuniętych wpisów nie można odzyskać.",
@@ -230,7 +251,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Wprowadź kwotę większą od zera, nieprzekraczającą pozostałego długu.",
     "archive_24": "Spłacono",
     "archive_25": "Dług się zmienił. Otwórz listę ponownie.",
-    "archive_26": "Dług się zmienił. Odśwież listę."
+    "archive_26": "Dług się zmienił. Odśwież listę.",
+    "archive_27": "Spłacono w całości",
+    "archive_28": "Spłacono {paid} z {total}",
+    "archive_29": "Pozostanie: {left}"
   },
   "el": {
     "archive_0": "Αποθηκευμένα έξοδα, εισφορές στο κοινό ταμείο και αποπληρωμές χρεών. Οι παλαιότερες εγγραφές μπορεί να έχουν μόνο ημερομηνία. Οι διαγραμμένες εγγραφές δεν ανακτώνται.",
@@ -259,7 +283,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Εισαγάγετε ποσό μεγαλύτερο από το μηδέν και όχι μεγαλύτερο από το υπόλοιπο χρέος.",
     "archive_24": "Εξοφλήθηκε",
     "archive_25": "Το χρέος άλλαξε. Ανοίξτε ξανά τη λίστα.",
-    "archive_26": "Το χρέος άλλαξε. Ανανεώστε τη λίστα."
+    "archive_26": "Το χρέος άλλαξε. Ανανεώστε τη λίστα.",
+    "archive_27": "Εξοφλήθηκε πλήρως",
+    "archive_28": "Πληρώθηκαν {paid} από {total}",
+    "archive_29": "Υπόλοιπο: {left}"
   },
   "tr": {
     "archive_0": "Kaydedilen harcamalar, ortak kasaya katkılar ve borç ödemeleri. Eski kayıtlar yalnızca tarihi içerebilir. Silinen kayıtlar geri alınamaz.",
@@ -288,7 +315,10 @@ const ARCHIVE_TRANSLATIONS = {
     "archive_23": "Sıfırdan büyük ve kalan borcu aşmayan bir tutar girin.",
     "archive_24": "Ödendi",
     "archive_25": "Borç değişti. Listeyi yeniden açın.",
-    "archive_26": "Borç değişti. Listeyi yenileyin."
+    "archive_26": "Borç değişti. Listeyi yenileyin.",
+    "archive_27": "Tamamı ödendi",
+    "archive_28": "{paid} / {total} ödendi",
+    "archive_29": "Kalan: {left}"
   }
 };
 for (const [lang, dictionary] of Object.entries(ARCHIVE_TRANSLATIONS)) Object.assign(TRANSLATIONS[lang], dictionary);

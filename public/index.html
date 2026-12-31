@@ -48,7 +48,7 @@ window.applyTranslations=function(){};
 <script src="/js/balance-explain.js?v=1.0.25-168-team"></script>
 <script src="/js/currency-names.js?v=1.0.25-124-team"></script>
 <script src="/js/fx-calculator.js?v=1.0.25-169-team"></script>
-<script src="/js/archive-i18n.js?v=1.0.25-112-team"></script>
+<script src="/js/archive-i18n.js?v=1.0.25-175-team"></script>
 <!-- Splitaway Team: новая главная страница (Travel Hub) -->
 <link rel="stylesheet" href="/css/hub.css?v=1.0.25-171-team">
 <script src="/js/services-config.js?v=1.0.25-160-team"></script>
@@ -4018,23 +4018,30 @@ function openDebtPayment(gd){
   const label=document.createElement('label');label.textContent=t('archive_19');label.style.cssText='display:flex;flex-direction:column;gap:8px;font-weight:600';
   const input=document.createElement('input');input.className='inp';input.inputMode='decimal';input.type='text';input.setAttribute('aria-label',t('archive_19'));input.value=(Math.round(gd.amount*100)/100).toLocaleString(fmtLocale(),{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});input.style.cssText='font-size:1.5rem;font-weight:700;min-height:56px';label.append(input);
   const error=document.createElement('p');error.id='m-debt-settle-error';error.setAttribute('role','alert');error.style.cssText='display:none;margin:0;color:var(--red)';
-  const full=document.createElement('button');full.className='btn btn-green btn-fw';full.textContent=t('archive_20');
-  const partial=document.createElement('button');partial.className='btn btn-p btn-fw';partial.textContent=t('archive_21');
+  // Одна кнопка оплаты: подпись по сумме в поле («Оплачено полностью» или «Оплачено 10,00 € из 30,50 €»),
+  // под полем — сколько долга останется. Раньше «Оплачено» и «Частично» делали одно и то же.
+  const maxC=Math.round(gd.amount*100);
+  const hint=document.createElement('p');hint.id='m-debt-settle-left';hint.style.cssText='display:none;margin:0;color:var(--t2);font-size:0.9rem';
+  const pay=document.createElement('button');pay.className='btn btn-green btn-fw';pay.id='m-debt-settle-pay';
   const cancel=document.createElement('button');cancel.className='btn btn-g btn-fw';cancel.textContent=t('archive_22');
-  for(const button of [full,partial,cancel])button.style.minHeight='48px';
-  full.addEventListener('click',()=>{
-    const maxC=Math.round(gd.amount*100);
+  for(const button of [pay,cancel])button.style.minHeight='48px';
+  const refreshPay=()=>{
+    const cents=parseDebtPaymentCents(input.value);
+    error.style.display='none';
+    if(cents===null||cents>maxC){pay.textContent=t('archive_20');hint.style.display='none';return;}
+    if(cents===maxC){pay.textContent=t('archive_27');hint.style.display='none';return;}
+    pay.textContent=t('archive_28').replace('{paid}',fm(cents/100)).replace('{total}',fm(maxC/100));
+    hint.textContent=t('archive_29').replace('{left}',fm((maxC-cents)/100));hint.style.display='block';
+  };
+  input.addEventListener('input',refreshPay);
+  refreshPay();
+  pay.addEventListener('click',()=>{
     const cents=parseDebtPaymentCents(input.value);
     if(cents===null||cents>maxC){error.textContent=t('archive_23');error.style.display='block';return;}
-    doSettleGroupedDebt(gd,full,true,cents===maxC?undefined:cents);
-  });
-  partial.addEventListener('click',()=>{
-    const cents=parseDebtPaymentCents(input.value);
-    if(cents===null||cents>Math.round(gd.amount*100)){error.textContent=t('archive_23');error.style.display='block';return;}
-    doSettleGroupedDebt(gd,partial,true,cents);
+    doSettleGroupedDebt(gd,pay,true,cents===maxC?undefined:cents);
   });
   cancel.addEventListener('click',()=>{if(!_settlePending)closeModal('m-debt-detail');});
-  root.append(heading,description,balance,label,error,full,partial,cancel);
+  root.append(heading,description,balance,label,hint,error,pay,cancel);
   openModal('m-debt-detail');input.focus();
 }
 
